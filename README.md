@@ -1,0 +1,73 @@
+# MediTrace
+
+**Medicine provenance and redistribution system with blockchain verification.**
+DBMS mini-project (CD252IA), Dept. of CSE, RV College of Engineering: Advik Aggarwal (1RV24CS019), Akshat Kawaria (1RV24CS025).
+
+MediTrace tracks every medicine batch from manufacturer to pharmacy, detects tampered, cloned or unknown
+batches when a pack is scanned, and sends near-expiry stock to the nearest verified NGO or clinic before it is wasted.
+
+| Store | Holds | Why |
+|---|---|---|
+| **MySQL 8** | 13 normalised (BCNF) tables: organisations, users, medicines, batches, stock, transfers, alerts, donations | transactional integrity, constraints, triggers, procedures, events |
+| **MongoDB 7** | `scan_logs`, `prescriptions` (+ GridFS images), `organization_geo` (GeoJSON, 2dsphere) | high-volume logs, unstructured OCR data, geo queries |
+| **Ethereum (Hardhat)** | `MediTraceRegistry` contract: batch SHA-256 fingerprints and `CustodyTransferred` events | tamper-evident, independently auditable custody |
+
+## Features
+- Organisation sign-up with licence verification by a regulatory inspector; bcrypt passwords, JWT sessions, role- and org-type-based access.
+- Medicine catalogue classified by drug schedule (`SCHEDULE_RULE` decides donation eligibility and minimum shelf life).
+- Batch registration: SHA-256 fingerprint written on-chain; duplicate batch numbers are rejected by MySQL **and** by the contract. A QR code is generated for every batch.
+- Custody transfer: signed by the sender's custody wallet; the contract and `sp_transfer_custody` both make sure only a current holder can send, and never more than it holds. Every stock change is written to an append-only audit table by triggers.
+- Verification (QR camera or typed code, works without login): re-hashes the MySQL record and compares it with the chain → GENUINE / TAMPERED / DUPLICATE (cloned label) / UNKNOWN. Every scan goes to MongoDB, and anything other than GENUINE raises a counterfeit alert.
+- Near-expiry: MySQL `EVENT` runs `sp_generate_expiry_alerts()` nightly (90/60/30 days). Pharmacies list eligible stock, NGOs raise requests, and matching ranks donors by distance with MongoDB `$geoNear`. `sp_match_redistribution` blocks Schedule H/H1/X drugs and stock with too little shelf life. Shipment is an on-chain custody transfer.
+- Prescription OCR (Tesseract + rapidfuzz) suggests the medicines it read and nearby pharmacy stock. Images and text are stored AES-256-GCM encrypted.
+- Role dashboards (Chart.js), a network map (Leaflet), provenance timelines, and the raw on-chain event view.
+
+## Run it
+
+### Option A: Docker (one command)
+```bash
+docker compose up --build
+```
+Then open http://localhost:5000. Demo data is created automatically on first start.
+
+### Option B: Local
+Prerequisites: Python 3.11+, Node 20+, MySQL 8 (root password `root`, or set `MYSQL_ROOT_PASSWORD`), MongoDB 7, and Tesseract OCR (`apt install tesseract-ocr` / `brew install tesseract` / Windows installer).
+
+```bash
+# 1. blockchain node (keep running in its own terminal)
+cd blockchain && npm install && npx hardhat node
+```
+```bash
+# 2. backend: creates the schema, deploys the contract and loads demo data
+cd backend && pip install -r requirements.txt && python manage.py reset && python app.py
+```
+```bash
+# 3. frontend (dev server on http://localhost:5173, proxies /api to Flask)
+cd frontend && npm install && npm run dev
+```
+Or run `npm run build` once in `frontend/`, and Flask serves the UI on http://localhost:5000.
+
+> The Hardhat node keeps its state in memory. If you restart it, run `python manage.py reset` again so MySQL, MongoDB and the chain stay consistent.
+
+### Demo accounts (password `Meditrace@123`)
+| User | Organisation | Try |
+|---|---|---|
+| `sunrise`, `medlife` | manufacturers | register medicines and batches, print QR codes, transfer to distributors |
+| `karnamed`, `southstar` | distributors | transfer to pharmacies; verify `SP-PCM-2603` (tampered) |
+| `careplus`, `wellcare`, `greencross` | pharmacies | inventory, dispense, expiry alerts, list for donation, ship donations |
+| `seva`, `hope`, `asha` | NGOs / clinics | raise requests, auto-match nearest donors, confirm receipt, prescription OCR |
+| `quickmeds` | pharmacy (pending) | shows the "awaiting verification" lock |
+| `inspector` | regulator | verify organisations, recall batches, resolve counterfeit alerts, network-wide view |
+
+Public verification: http://localhost:5000/verify/SP-PCM-2601
+
+## Repository layout
+```
+backend/            Flask API (routes/, services.py, chain.py, security.py, validation.py, manage.py, seed.py)
+blockchain/         Solidity contract (contracts/MediTraceRegistry.sol) + Hardhat config
+database/mysql/     01_schema … 07_reference_data.sql (tables, views, triggers, procedures, event, roles)
+database/mongo/     MongoDB shell scripts (collections, validators, indexes, sample queries)
+frontend/           React + Vite UI
+queries/            Component 4 test: SQL and NoSQL queries + runner that captures real outputs
+docs/               Component documents and the final report (DOCX + PDF)
+```

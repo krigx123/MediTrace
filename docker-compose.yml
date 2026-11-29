@@ -1,0 +1,43 @@
+# One-command local stack:  docker compose up --build
+# then open http://localhost:5000  (log in as careplus / Meditrace@123)
+services:
+  mysql:
+    image: mysql:8.0
+    command: --event-scheduler=ON
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports: ["3306:3306"]
+    volumes: [mysql_data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
+      interval: 5s
+      retries: 30
+
+  mongo:
+    image: mongo:7
+    ports: ["27017:27017"]
+    volumes: [mongo_data:/data/db]
+
+  chain:
+    build: ./blockchain
+    ports: ["8545:8545"]
+
+  app:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      MYSQL_HOST: mysql
+      MONGO_URI: mongodb://mongo:27017
+      CHAIN_RPC_URL: http://chain:8545
+      # first start (and every restart of the in-memory chain) rebuilds the demo data
+      MEDITRACE_RESET_ON_START: "1"
+    ports: ["5000:5000"]
+    depends_on:
+      mysql: { condition: service_healthy }
+      mongo: { condition: service_started }
+      chain: { condition: service_started }
+
+volumes:
+  mysql_data:
+  mongo_data:
