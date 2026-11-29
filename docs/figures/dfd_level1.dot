@@ -1,0 +1,26 @@
+digraph D1 { rankdir=TB; nodesep=0.35; ranksep=0.9; fontname="Helvetica"; node[fontname="Helvetica"]; edge[fontname="Helvetica", fontsize=9, color="#334155"];
+"ORG" [label="Organisation users\n(Mfr / Dist / Pharmacy / NGO)", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"INS" [label="Inspector", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"PUB" [label="Patient / Public", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"BC" [label="Blockchain", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"P1" [label="1.0\nRegister &\nAuthenticate", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P2" [label="2.0\nRegister\nMedicine & Batch", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P3" [label="3.0\nTransfer\nCustody", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P4" [label="4.0\nVerify Batch &\nDetect Counterfeit", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P5" [label="5.0\nMonitor Expiry &\nRedistribute", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P6" [label="6.0\nPrescription\nOCR", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"D1" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D1 ORGANIZATIONS / USER_ACCOUNT</TD></TR></TABLE>>, shape=plain];
+"D2" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D2 MEDICINE / SCHEDULE_RULE / BATCH</TD></TR></TABLE>>, shape=plain];
+"D3" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D3 STOCK / CUSTODY_TRANSFER / STOCK_AUDIT</TD></TR></TABLE>>, shape=plain];
+"D4" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D4 COUNTERFEIT_ALERT</TD></TR></TABLE>>, shape=plain];
+"D5" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D5 EXPIRY_ALERT / DONATION_* / REDISTRIBUTION</TD></TR></TABLE>>, shape=plain];
+"D6" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D6 Mongo scan_logs</TD></TR></TABLE>>, shape=plain];
+"D7" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D7 Mongo organization_geo</TD></TR></TABLE>>, shape=plain];
+"D8" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D8 Mongo prescriptions + GridFS</TD></TR></TABLE>>, shape=plain];
+"ORG" -> "P1" [label="sign-up, login"]; "INS" -> "P1" [label="verify licence"]; "P1" -> "D1"; "P1" -> "D7" [label="location"]; "P1" -> "ORG" [label="JWT"];
+"ORG" -> "P2" [label="medicine, batch details"]; "P2" -> "BC" [label="registerBatch(hash)"]; "BC" -> "P2" [label="tx hash"]; "P2" -> "D2"; "P2" -> "D3" [label="initial stock"];
+"ORG" -> "P3" [label="batch, receiver, qty"]; "D3" -> "P3" [label="holding (locked)"]; "P3" -> "BC" [label="transferCustody"]; "P3" -> "D3" [label="transfer + audit"];
+"PUB" -> "P4" [label="QR / code"]; "ORG" -> "P4"; "D2" -> "P4" [label="record"]; "BC" -> "P4" [label="on-chain hash"]; "P4" -> "D6" [label="scan log"]; "P4" -> "D4" [label="alert"]; "P4" -> "PUB" [label="verdict"]; "D4" -> "INS";
+"D3" -> "P5" [label="stock, expiry"]; "ORG" -> "P5" [label="listings, requests"]; "D7" -> "P5" [label="distances"]; "P5" -> "D5"; "P5" -> "P3" [label="ship donation"];
+"ORG" -> "P6" [label="prescription image"]; "D2" -> "P6" [label="catalogue"]; "P6" -> "D8" [label="encrypted image + text"]; "D3" -> "P6" [label="nearby stock"]; "P6" -> "ORG" [label="matches"];
+}

@@ -1,0 +1,24 @@
+digraph D2b { rankdir=TB; nodesep=0.45; fontname="Helvetica"; node[fontname="Helvetica"]; edge[fontname="Helvetica", fontsize=9, color="#334155"];
+"EV" [label="MySQL EVENT\n(daily)", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"PH" [label="Pharmacy", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"NGO" [label="NGO / Clinic", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"BC" [label="Blockchain", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"P51" [label="5.1\nScan expiry\nwindows", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P52" [label="5.2\nList eligible\nstock", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P53" [label="5.3\nRaise\nrequest", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P54" [label="5.4\nRank donors\n($geoNear)", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P55" [label="5.5\nMatch with\nsafety rules", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P56" [label="5.6\nShip &\nconfirm", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"D3" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D3 STOCK / BATCH</TD></TR></TABLE>>, shape=plain];
+"DR" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">SCHEDULE_RULE</TD></TR></TABLE>>, shape=plain];
+"D5" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D5 EXPIRY_ALERT</TD></TR></TABLE>>, shape=plain];
+"DL" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">DONATION_LISTING / REQUEST</TD></TR></TABLE>>, shape=plain];
+"D7" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D7 organization_geo</TD></TR></TABLE>>, shape=plain];
+"DRD" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">REDISTRIBUTION</TD></TR></TABLE>>, shape=plain];
+"DT" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">CUSTODY_TRANSFER</TD></TR></TABLE>>, shape=plain];
+"EV" -> "P51" [label="sp_generate_expiry_alerts()"]; "D3" -> "P51"; "P51" -> "D5" [label="30/60/90 alerts"]; "D5" -> "PH";
+"PH" -> "P52" [label="stock, qty"]; "DR" -> "P52" [label="allowed? min shelf life"]; "P52" -> "DL";
+"NGO" -> "P53" [label="medicine, qty"]; "P53" -> "DL"; "DL" -> "P54" [label="open listings"]; "D7" -> "P54" [label="distances"];
+"P54" -> "P55" [label="ranked candidates"]; "DR" -> "P55"; "P55" -> "DRD" [label="sp_match_redistribution"];
+"DRD" -> "P56"; "PH" -> "P56" [label="ship"]; "P56" -> "BC" [label="transferCustody"]; "P56" -> "DT"; "NGO" -> "P56" [label="receipt"];
+}

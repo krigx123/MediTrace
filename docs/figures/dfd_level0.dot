@@ -1,0 +1,20 @@
+digraph D0 { rankdir=LR; fontname="Helvetica"; node[fontname="Helvetica"]; edge[fontname="Helvetica", fontsize=10, color="#334155"];
+"MFR" [label="Manufacturer", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"DIST" [label="Distributor", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"PH" [label="Pharmacy", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"NGO" [label="NGO / Clinic", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"INS" [label="Inspector", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"PUB" [label="Patient / Public", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"P0" [label="0.0\nMediTrace\nSystem", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"SQL" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">MySQL (13 tables)</TD></TR></TABLE>>, shape=plain];
+"MDB" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">MongoDB (scan_logs, prescriptions, organization_geo)</TD></TR></TABLE>>, shape=plain];
+"BC" [label="Ethereum blockchain\n(MediTraceRegistry)", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"MFR" -> "P0" [label="medicines, batches, transfers"]; "P0" -> "MFR" [label="QR codes, tx receipts, alerts"];
+"DIST" -> "P0" [label="custody transfers"]; "P0" -> "DIST" [label="stock, provenance"];
+"PH" -> "P0" [label="scans, sales, donation listings"]; "P0" -> "PH" [label="verdicts, expiry alerts, matches"];
+"NGO" -> "P0" [label="requests, prescriptions, receipts"]; "P0" -> "NGO" [label="ranked donors, OCR results"];
+"INS" -> "P0" [label="licence verification, recalls"]; "P0" -> "INS" [label="counterfeit alerts, audit trail"];
+"PUB" -> "P0" [label="batch code"]; "P0" -> "PUB" [label="genuine / tampered / unknown"];
+"P0" -> "SQL" [dir=both, label="transactional records"]; "P0" -> "MDB" [dir=both, label="logs, images, geo"];
+"P0" -> "BC" [dir=both, label="batch hash, custody tx / on-chain hash, events"];
+}

@@ -1,0 +1,19 @@
+digraph D2a { rankdir=TB; nodesep=0.45; fontname="Helvetica"; node[fontname="Helvetica"]; edge[fontname="Helvetica", fontsize=9, color="#334155"];
+"U" [label="Scanner\n(user or public)", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"BC" [label="Blockchain", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"INS" [label="Inspector", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"P41" [label="4.1\nDecode QR /\nnormalise code", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P42" [label="4.2\nFetch DB\nrecord", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P43" [label="4.3\nRe-compute\nSHA-256", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P44" [label="4.4\nRead on-chain\nhash", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P45" [label="4.5\nCompare &\nclassify", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P46" [label="4.6\nLog scan &\nraise alert", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"D2" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D2 BATCH / MEDICINE</TD></TR></TABLE>>, shape=plain];
+"D3" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D3 STOCK</TD></TR></TABLE>>, shape=plain];
+"D6" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D6 scan_logs</TD></TR></TABLE>>, shape=plain];
+"D4" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D4 COUNTERFEIT_ALERT</TD></TR></TABLE>>, shape=plain];
+"U" -> "P41" [label="MEDITRACE:batch_no"]; "P41" -> "P42" [label="batch_no"]; "D2" -> "P42"; "P42" -> "P43" [label="batch row"];
+"P41" -> "P44" [label="batch_no"]; "BC" -> "P44" [label="getBatch()"]; "P43" -> "P45" [label="db hash"]; "P44" -> "P45" [label="chain hash"];
+"D3" -> "P45" [label="does scanner hold it?"]; "P45" -> "P46" [label="GENUINE / TAMPERED /\nDUPLICATE / UNKNOWN"];
+"P46" -> "D6"; "P46" -> "D4" [label="if not genuine"]; "D4" -> "INS"; "P46" -> "U" [label="verdict + provenance"];
+}

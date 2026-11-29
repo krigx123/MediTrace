@@ -1,0 +1,6 @@
+digraph A { rankdir=LR; compound=true; nodesep=0.4; fontname="Helvetica"; node[fontname="Helvetica", shape=box, style="rounded,filled", fillcolor="#f1f5f9"]; edge[fontname="Helvetica", fontsize=9];
+subgraph cluster_c { label="Client (browser)"; style=rounded; color="#94a3b8"; UI [label="React + Vite SPA\nChart.js · Leaflet · html5-qrcode"]; }
+subgraph cluster_s { label="Application tier (Python Flask)"; style=rounded; color="#94a3b8"; API [label="REST API\nJWT · bcrypt · validation"]; SVC [label="Services\ncustody · matching · OCR\n(Tesseract + rapidfuzz)"]; GW [label="chain.py\nweb3.py gateway"]; API -> SVC; SVC -> GW; }
+subgraph cluster_d { label="Data tier"; style=rounded; color="#94a3b8"; MY [label="MySQL 8\n13 BCNF tables · views\ntriggers · procedures · EVENT", fillcolor="#dbeafe"]; MO [label="MongoDB 7\nscan_logs · prescriptions (GridFS)\norganization_geo (2dsphere)", fillcolor="#dcfce7"]; ETH [label="Ethereum (Hardhat)\nMediTraceRegistry.sol", fillcolor="#fef3c7"]; }
+UI -> API [label="HTTPS / JSON"]; SVC -> MY [label="PyMySQL\n(parameterised)"]; SVC -> MO [label="PyMongo"]; GW -> ETH [label="JSON-RPC\nsigned tx"];
+}
