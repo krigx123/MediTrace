@@ -1,0 +1,37 @@
+M5 | Prescriptions awaiting review, then confirm one (find + updateOne)
+
+printjson(db.prescriptions.find(
+  { confirmed_by_user: false },
+  { _id: 1, user_id: 1, "extracted_medicines.matched_name": 1, "extracted_medicines.confidence": 1 }
+).toArray());
+const pending = db.prescriptions.findOne({ confirmed_by_user: false });
+db.prescriptions.updateOne({ _id: pending._id }, { $set: { confirmed_by_user: true, confirmed_at: new Date() } });
+
+--- output ---
+[
+  {
+    _id: ObjectId('6b0c8f77ac3d22535b8f8d7d'),
+    user_id: 8,
+    extracted_medicines: [
+      {
+        matched_name: 'Paracip 500 (Paracetamol 500 mg)',
+        confidence: 1
+      },
+      {
+        matched_name: 'Cetirin 10 (Cetirizine 10 mg)',
+        confidence: 1
+      },
+      {
+        matched_name: 'ORS-Plus (Oral Rehydration Salts 21 g)',
+        confidence: 1
+      }
+    ]
+  }
+]
+{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}

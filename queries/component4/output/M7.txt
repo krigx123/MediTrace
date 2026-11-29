@@ -1,0 +1,25 @@
+M7 | Index check: the batch lookup uses the (batch_no, scanned_at) index, not a collection scan
+
+db.scan_logs.find({ batch_no: "SP-PCM-2601" }).sort({ scanned_at: -1 })
+  .explain("executionStats").queryPlanner.winningPlan;
+
+--- output ---
+{
+  stage: 'FETCH',
+  inputStage: {
+    stage: 'IXSCAN',
+    keyPattern: { batch_no: 1, scanned_at: -1 },
+    indexName: 'batch_no_1_scanned_at_-1',
+    isMultiKey: false,
+    multiKeyPaths: { batch_no: [], scanned_at: [] },
+    isUnique: false,
+    isSparse: false,
+    isPartial: false,
+    indexVersion: 2,
+    direction: 'forward',
+    indexBounds: {
+      batch_no: [ '["SP-PCM-2601", "SP-PCM-2601"]' ],
+      scanned_at: [ '[MaxKey, MinKey]' ]
+    }
+  }
+}

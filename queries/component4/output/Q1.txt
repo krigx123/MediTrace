@@ -1,0 +1,20 @@
+Q1 | Provenance timeline of one batch (multi-table join with role-named FKs)
+
+SELECT t.transfer_time, fo.org_name AS from_org, tg.org_name AS to_org, t.quantity,
+       LEFT(t.tx_hash, 18) AS tx_hash
+FROM CUSTODY_TRANSFER t
+JOIN BATCH b          ON b.batch_id = t.batch_id
+JOIN ORGANIZATIONS fo ON fo.org_id  = t.from_org_id
+JOIN ORGANIZATIONS tg ON tg.org_id  = t.to_org_id
+WHERE b.batch_no = 'SP-PCM-2601'
+ORDER BY t.transfer_time, t.transfer_id;
+
+--- output ---
++---------------------+-----------------------+-----------------------+----------+--------------------+
+| transfer_time       | from_org              | to_org                | quantity | tx_hash            |
++---------------------+-----------------------+-----------------------+----------+--------------------+
+| 2026-11-29 20:47:46 | Sunrise Pharma Ltd    | KarnaMed Distributors |     3000 | 0x534d63188e55704f |
+| 2026-11-29 20:47:47 | KarnaMed Distributors | CarePlus Pharmacy     |     1200 | 0x8ff9ae4f08955814 |
+| 2026-11-29 20:47:47 | KarnaMed Distributors | WellCare Pharmacy     |      800 | 0xf430b0cd10412f42 |
+| 2026-11-29 20:47:50 | CarePlus Pharmacy     | Seva Health Trust     |      500 | 0x12c0496d61db380d |
++---------------------+-----------------------+-----------------------+----------+--------------------+

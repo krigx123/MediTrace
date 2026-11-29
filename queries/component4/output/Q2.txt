@@ -1,0 +1,19 @@
+Q2 | Current holders of a batch (who still has units right now)
+
+SELECT o.org_name, o.org_type, s.quantity_available
+FROM STOCK s
+JOIN BATCH b         ON b.batch_id = s.batch_id
+JOIN ORGANIZATIONS o ON o.org_id   = s.org_id
+WHERE b.batch_no = 'SP-PCM-2601' AND s.quantity_available > 0
+ORDER BY s.quantity_available DESC;
+
+--- output ---
++-----------------------+--------------+--------------------+
+| org_name              | org_type     | quantity_available |
++-----------------------+--------------+--------------------+
+| Sunrise Pharma Ltd    | MANUFACTURER |               2000 |
+| KarnaMed Distributors | DISTRIBUTOR  |               1000 |
+| WellCare Pharmacy     | PHARMACY     |                800 |
+| CarePlus Pharmacy     | PHARMACY     |                550 |
+| Seva Health Trust     | NGO_CLINIC   |                500 |
++-----------------------+--------------+--------------------+

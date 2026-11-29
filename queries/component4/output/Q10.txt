@@ -1,0 +1,8 @@
+Q10 | Integrity constraints: a duplicate batch number is rejected by UNIQUE(batch_no)
+
+INSERT INTO BATCH (medicine_id, batch_no, mfg_date, expiry_date, quantity_produced, batch_hash, reg_tx_hash, registered_by)
+SELECT medicine_id, batch_no, mfg_date, expiry_date, 1, batch_hash, CONCAT('0x', REPEAT('f', 64)), registered_by
+FROM BATCH WHERE batch_no = 'SP-PCM-2601';
+
+--- output ---
+ERROR 1062 (23000) at line 1: Duplicate entry 'SP-PCM-2601' for key 'BATCH.batch_no'

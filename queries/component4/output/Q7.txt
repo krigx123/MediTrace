@@ -1,0 +1,16 @@
+Q7 | Counterfeit alerts raised in the last 30 days, by type
+
+SELECT alert_type, COUNT(*) AS alerts
+FROM COUNTERFEIT_ALERT
+WHERE raised_at >= NOW() - INTERVAL 30 DAY
+GROUP BY alert_type
+ORDER BY alerts DESC;
+
+--- output ---
++------------+--------+
+| alert_type | alerts |
++------------+--------+
+| UNKNOWN    |      2 |
+| DUPLICATE  |      2 |
+| TAMPERING  |      1 |
++------------+--------+

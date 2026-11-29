@@ -1,0 +1,16 @@
+M4 | Three nearest NGOs within 15 km of CarePlus Pharmacy, with distance ($geoNear on 2dsphere)
+
+const pharmacy = db.organization_geo.findOne({ name: "CarePlus Pharmacy" });
+db.organization_geo.aggregate([
+  { $geoNear: { near: pharmacy.location, distanceField: "distance_m", maxDistance: 15000,
+                spherical: true, query: { org_type: "NGO_CLINIC" } } },
+  { $limit: 3 },
+  { $project: { _id: 0, name: 1, city: 1, distance_km: { $round: [{ $divide: ["$distance_m", 1000] }, 2] } } }
+]);
+
+--- output ---
+[
+  { city: 'Bengaluru', name: 'Seva Health Trust', distance_km: 3.52 },
+  { city: 'Bengaluru', name: 'Hope Rural Clinic', distance_km: 12.24 },
+  { city: 'Bengaluru', name: 'Asha Free Clinic', distance_km: 12.34 }
+]

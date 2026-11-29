@@ -1,0 +1,16 @@
+Q8 | Audit trigger test: dispense 10 units, then read the row the trigger wrote
+
+SET @sid := (SELECT s.stock_id FROM STOCK s JOIN BATCH b ON b.batch_id = s.batch_id
+             JOIN ORGANIZATIONS o ON o.org_id = s.org_id
+             WHERE b.batch_no = 'SP-PCM-2601' AND o.org_name = 'CarePlus Pharmacy');
+UPDATE STOCK SET quantity_available = quantity_available - 10 WHERE stock_id = @sid;
+SELECT audit_id, stock_id, change_type, old_quantity, new_quantity,
+       new_quantity - old_quantity AS quantity_change, changed_at
+FROM STOCK_AUDIT WHERE stock_id = @sid ORDER BY audit_id DESC LIMIT 1;
+
+--- output ---
++----------+----------+-------------+--------------+--------------+-----------------+-------------------------+
+| audit_id | stock_id | change_type | old_quantity | new_quantity | quantity_change | changed_at              |
++----------+----------+-------------+--------------+--------------+-----------------+-------------------------+
+|       64 |       13 | UPDATE      |          550 |          540 |             -10 | 2026-11-29 20:47:52.127 |
++----------+----------+-------------+--------------+--------------+-----------------+-------------------------+

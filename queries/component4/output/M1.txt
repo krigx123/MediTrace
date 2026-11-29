@@ -1,0 +1,12 @@
+M1 | Log a QR scan (insertOne; the collection's $jsonSchema validator checks it)
+
+db.scan_logs.insertOne({
+  batch_no: "SP-PCM-2601", user_id: 5, org_id: 5, result: "GENUINE",
+  db_hash: "5f1c…", chain_hash: "5f1c…", channel: "qr", scanned_at: new Date()
+});
+
+--- output ---
+{
+  acknowledged: true,
+  insertedId: ObjectId('6b0c8f7838a5dbc72b68251a')
+}

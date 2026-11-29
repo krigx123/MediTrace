@@ -1,0 +1,9 @@
+Q9 | Business rules inside a stored procedure: over-quantity transfer is rejected
+
+CALL sp_transfer_custody((SELECT batch_id FROM BATCH WHERE batch_no = 'SP-PCM-2601'),
+                         (SELECT org_id FROM ORGANIZATIONS WHERE org_name = 'CarePlus Pharmacy'),
+                         (SELECT org_id FROM ORGANIZATIONS WHERE org_name = 'Seva Health Trust'),
+                         999999, CONCAT('0x', REPEAT('0', 64)), @tid);
+
+--- output ---
+ERROR 1644 (45000) at line 1: Transfer quantity exceeds available stock

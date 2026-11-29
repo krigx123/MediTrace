@@ -1,0 +1,41 @@
+M2 | Suspicious scans in the last 7 days, newest first (filter + projection + sort)
+
+db.scan_logs.find(
+  { result: { $in: ["TAMPERED", "DUPLICATE", "UNKNOWN"] },
+    scanned_at: { $gte: new Date(Date.now() - 7 * 24 * 3600 * 1000) } },
+  { _id: 0, batch_no: 1, result: 1, org_id: 1, scanned_at: 1 }
+).sort({ scanned_at: -1 });
+
+--- output ---
+[
+  {
+    batch_no: 'SP-PCM-2603',
+    org_id: 3,
+    result: 'TAMPERED',
+    scanned_at: ISODate('2026-11-29T20:47:50.505Z')
+  },
+  {
+    batch_no: 'ML-SAL-2601',
+    org_id: 8,
+    result: 'DUPLICATE',
+    scanned_at: ISODate('2026-11-29T20:47:50.479Z')
+  },
+  {
+    batch_no: 'SP-ALP-2601',
+    org_id: 5,
+    result: 'DUPLICATE',
+    scanned_at: ISODate('2026-11-29T20:47:50.453Z')
+  },
+  {
+    batch_no: 'XX-123-999',
+    org_id: null,
+    result: 'UNKNOWN',
+    scanned_at: ISODate('2026-11-29T20:47:50.429Z')
+  },
+  {
+    batch_no: 'FAKE-PCM-0001',
+    org_id: 5,
+    result: 'UNKNOWN',
+    scanned_at: ISODate('2026-11-29T20:47:50.407Z')
+  }
+]

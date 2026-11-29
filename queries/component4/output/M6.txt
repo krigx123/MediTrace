@@ -1,0 +1,16 @@
+M6 | Scans per day and result for the last 30 days ($match + $group on a formatted date)
+
+db.scan_logs.aggregate([
+  { $match: { scanned_at: { $gte: new Date(Date.now() - 30 * 24 * 3600 * 1000) } } },
+  { $group: { _id: { day: { $dateToString: { format: "%Y-%m-%d", date: "$scanned_at" } }, result: "$result" },
+              scans: { $sum: 1 } } },
+  { $sort: { "_id.day": 1, "_id.result": 1 } }
+]);
+
+--- output ---
+[
+  { _id: { day: '2026-11-29', result: 'DUPLICATE' }, scans: 2 },
+  { _id: { day: '2026-11-29', result: 'GENUINE' }, scans: 6 },
+  { _id: { day: '2026-11-29', result: 'TAMPERED' }, scans: 1 },
+  { _id: { day: '2026-11-29', result: 'UNKNOWN' }, scans: 2 }
+]

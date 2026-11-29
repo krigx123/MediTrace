@@ -1,0 +1,14 @@
+M3 | Scan count per result (aggregation pipeline)
+
+db.scan_logs.aggregate([
+  { $group: { _id: "$result", scans: { $sum: 1 } } },
+  { $sort: { scans: -1 } }
+]);
+
+--- output ---
+[
+  { _id: 'GENUINE', scans: 6 },
+  { _id: 'DUPLICATE', scans: 2 },
+  { _id: 'UNKNOWN', scans: 2 },
+  { _id: 'TAMPERED', scans: 1 }
+]

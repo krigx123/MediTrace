@@ -1,0 +1,26 @@
+Q11 | Top pharmacy per medicine by units held (window function RANK)
+
+SELECT brand_name, org_name, units
+FROM (SELECT m.brand_name, o.org_name, SUM(s.quantity_available) AS units,
+             RANK() OVER (PARTITION BY m.medicine_id ORDER BY SUM(s.quantity_available) DESC) AS rnk
+      FROM STOCK s
+      JOIN BATCH b         ON b.batch_id    = s.batch_id
+      JOIN MEDICINE m      ON m.medicine_id = b.medicine_id
+      JOIN ORGANIZATIONS o ON o.org_id      = s.org_id
+      WHERE o.org_type = 'PHARMACY' AND s.quantity_available > 0
+      GROUP BY m.medicine_id, m.brand_name, o.org_name) ranked
+WHERE rnk = 1
+ORDER BY units DESC;
+
+--- output ---
++---------------+---------------------+-------+
+| brand_name    | org_name            | units |
++---------------+---------------------+-------+
+| Paracip 500   | CarePlus Pharmacy   |  1540 |
+| Glucomet 500  | GreenCross Pharmacy |  1000 |
+| Cetirin 10    | WellCare Pharmacy   |   900 |
+| Vitacal D3    | WellCare Pharmacy   |   800 |
+| ORS-Plus      | CarePlus Pharmacy   |   700 |
+| Amoxil-S 500  | WellCare Pharmacy   |   600 |
+| Salbu Inhaler | GreenCross Pharmacy |   200 |
++---------------+---------------------+-------+

@@ -1,0 +1,18 @@
+Q4 | Units held per organisation type, only types holding 1000+ units (GROUP BY + HAVING)
+
+SELECT o.org_type, COUNT(DISTINCT s.batch_id) AS batches, SUM(s.quantity_available) AS total_units
+FROM STOCK s
+JOIN ORGANIZATIONS o ON o.org_id = s.org_id
+WHERE s.quantity_available > 0
+GROUP BY o.org_type
+HAVING SUM(s.quantity_available) >= 1000
+ORDER BY total_units DESC;
+
+--- output ---
++--------------+---------+-------------+
+| org_type     | batches | total_units |
++--------------+---------+-------------+
+| MANUFACTURER |      11 |       13600 |
+| DISTRIBUTOR  |      10 |       11900 |
+| PHARMACY     |       9 |       10030 |
++--------------+---------+-------------+

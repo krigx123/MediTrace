@@ -1,0 +1,157 @@
+{
+  "generated_at": "2026-11-29T20:47:55",
+  "results": [
+    {
+      "id": "Q1",
+      "title": "Provenance timeline of one batch (multi-table join with role-named FKs)",
+      "lang": "sql",
+      "query": "SELECT t.transfer_time, fo.org_name AS from_org, tg.org_name AS to_org, t.quantity,\n       LEFT(t.tx_hash, 18) AS tx_hash\nFROM CUSTODY_TRANSFER t\nJOIN BATCH b          ON b.batch_id = t.batch_id\nJOIN ORGANIZATIONS fo ON fo.org_id  = t.from_org_id\nJOIN ORGANIZATIONS tg ON tg.org_id  = t.to_org_id\nWHERE b.batch_no = 'SP-PCM-2601'\nORDER BY t.transfer_time, t.transfer_id;",
+      "output": "+---------------------+-----------------------+-----------------------+----------+--------------------+\n| transfer_time       | from_org              | to_org                | quantity | tx_hash            |\n+---------------------+-----------------------+-----------------------+----------+--------------------+\n| 2026-11-29 20:47:46 | Sunrise Pharma Ltd    | KarnaMed Distributors |     3000 | 0x534d63188e55704f |\n| 2026-11-29 20:47:47 | KarnaMed Distributors | CarePlus Pharmacy     |     1200 | 0x8ff9ae4f08955814 |\n| 2026-11-29 20:47:47 | KarnaMed Distributors | WellCare Pharmacy     |      800 | 0xf430b0cd10412f42 |\n| 2026-11-29 20:47:50 | CarePlus Pharmacy     | Seva Health Trust     |      500 | 0x12c0496d61db380d |\n+---------------------+-----------------------+-----------------------+----------+--------------------+",
+      "exit_code": 0
+    },
+    {
+      "id": "Q2",
+      "title": "Current holders of a batch (who still has units right now)",
+      "lang": "sql",
+      "query": "SELECT o.org_name, o.org_type, s.quantity_available\nFROM STOCK s\nJOIN BATCH b         ON b.batch_id = s.batch_id\nJOIN ORGANIZATIONS o ON o.org_id   = s.org_id\nWHERE b.batch_no = 'SP-PCM-2601' AND s.quantity_available > 0\nORDER BY s.quantity_available DESC;",
+      "output": "+-----------------------+--------------+--------------------+\n| org_name              | org_type     | quantity_available |\n+-----------------------+--------------+--------------------+\n| Sunrise Pharma Ltd    | MANUFACTURER |               2000 |\n| KarnaMed Distributors | DISTRIBUTOR  |               1000 |\n| WellCare Pharmacy     | PHARMACY     |                800 |\n| CarePlus Pharmacy     | PHARMACY     |                550 |\n| Seva Health Trust     | NGO_CLINIC   |                500 |\n+-----------------------+--------------+--------------------+",
+      "exit_code": 0
+    },
+    {
+      "id": "Q3",
+      "title": "Stock expiring in the next 60 days, soonest first (date arithmetic)",
+      "lang": "sql",
+      "query": "SELECT m.brand_name, b.batch_no, o.org_name, s.quantity_available,\n       DATEDIFF(b.expiry_date, CURDATE()) AS days_left\nFROM STOCK s\nJOIN BATCH b         ON b.batch_id    = s.batch_id\nJOIN MEDICINE m      ON m.medicine_id = b.medicine_id\nJOIN ORGANIZATIONS o ON o.org_id      = s.org_id\nWHERE s.quantity_available > 0\n  AND b.expiry_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 60 DAY\nORDER BY days_left, m.brand_name;",
+      "output": "+--------------+-------------+----------------------------+--------------------+-----------+\n| brand_name   | batch_no    | org_name                   | quantity_available | days_left |\n+--------------+-------------+----------------------------+--------------------+-----------+\n| Cetirin 10   | SP-CTZ-2602 | Sunrise Pharma Ltd         |                200 |        18 |\n| Cetirin 10   | SP-CTZ-2602 | SouthStar Pharma Logistics |                600 |        18 |\n| Cetirin 10   | SP-CTZ-2602 | CarePlus Pharmacy          |                400 |        18 |\n| Paracip 500  | SP-PCM-2601 | Sunrise Pharma Ltd         |               2000 |        45 |\n| Paracip 500  | SP-PCM-2601 | KarnaMed Distributors      |               1000 |        45 |\n| Paracip 500  | SP-PCM-2601 | CarePlus Pharmacy          |                550 |        45 |\n| Paracip 500  | SP-PCM-2601 | WellCare Pharmacy          |                800 |        45 |\n| Paracip 500  | SP-PCM-2601 | Seva Health Trust          |                500 |        45 |\n| Amoxil-S 500 | SP-AMX-2601 | Sunrise Pharma Ltd         |                500 |        50 |\n| Amoxil-S 500 | SP-AMX-2601 | SouthStar Pharma Logistics |               1400 |        50 |\n| Amoxil-S 500 | SP-AMX-2601 | WellCare Pharmacy          |                600 |        50 |\n| Glucomet 500 | ML-MET-2601 | MedLife Generics Pvt Ltd   |               2000 |        60 |\n| Glucomet 500 | ML-MET-2601 | SouthStar Pharma Logistics |               1500 |        60 |\n| Glucomet 500 | ML-MET-2601 | CarePlus Pharmacy          |                980 |        60 |\n| Glucomet 500 | ML-MET-2601 | GreenCross Pharmacy        |               1000 |        60 |\n| Glucomet 500 | ML-MET-2601 | Asha Free Clinic           |                300 |        60 |\n+--------------+-------------+----------------------------+--------------------+-----------+",
+      "exit_code": 0
+    },
+    {
+      "id": "Q4",
+      "title": "Units held per organisation type, only types holding 1000+ units (GROUP BY + HAVING)",
+      "lang": "sql",
+      "query": "SELECT o.org_type, COUNT(DISTINCT s.batch_id) AS batches, SUM(s.quantity_available) AS total_units\nFROM STOCK s\nJOIN ORGANIZATIONS o ON o.org_id = s.org_id\nWHERE s.quantity_available > 0\nGROUP BY o.org_type\nHAVING SUM(s.quantity_available) >= 1000\nORDER BY total_units DESC;",
+      "output": "+--------------+---------+-------------+\n| org_type     | batches | total_units |\n+--------------+---------+-------------+\n| MANUFACTURER |      11 |       13600 |\n| DISTRIBUTOR  |      10 |       11900 |\n| PHARMACY     |       9 |       10030 |\n+--------------+---------+-------------+",
+      "exit_code": 0
+    },
+    {
+      "id": "Q5",
+      "title": "Batches never transferred out of the manufacturer (correlated NOT EXISTS)",
+      "lang": "sql",
+      "query": "SELECT b.batch_no, m.brand_name, b.expiry_date\nFROM BATCH b\nJOIN MEDICINE m ON m.medicine_id = b.medicine_id\nWHERE NOT EXISTS (SELECT 1 FROM CUSTODY_TRANSFER t WHERE t.batch_id = b.batch_id);",
+      "output": "+-------------+--------------+-------------+\n| batch_no    | brand_name   | expiry_date |\n+-------------+--------------+-------------+\n| SP-ALP-2601 | Alprazam 0.5 | 2028-01-03  |\n+-------------+--------------+-------------+",
+      "exit_code": 0
+    },
+    {
+      "id": "Q6",
+      "title": "Open listings that are safe to donate (rules read from SCHEDULE_RULE, not hard-coded)",
+      "lang": "sql",
+      "query": "SELECT l.listing_id, m.brand_name, m.schedule_code, b.batch_no, l.quantity_offered,\n       DATEDIFF(b.expiry_date, CURDATE()) AS days_left, r.min_shelf_life_days\nFROM DONATION_LISTING l\nJOIN STOCK s         ON s.stock_id      = l.stock_id\nJOIN BATCH b         ON b.batch_id      = s.batch_id\nJOIN MEDICINE m      ON m.medicine_id   = b.medicine_id\nJOIN SCHEDULE_RULE r ON r.schedule_code = m.schedule_code\nWHERE l.status = 'OPEN' AND b.status = 'ACTIVE'\n  AND r.donation_allowed = TRUE\n  AND DATEDIFF(b.expiry_date, CURDATE()) >= r.min_shelf_life_days;",
+      "output": "+------------+--------------+---------------+-------------+------------------+-----------+---------------------+\n| listing_id | brand_name   | schedule_code | batch_no    | quantity_offered | days_left | min_shelf_life_days |\n+------------+--------------+---------------+-------------+------------------+-----------+---------------------+\n|          2 | Glucomet 500 | G             | ML-MET-2601 |              500 |        60 |                  30 |\n|          3 | Cetirin 10   | OTC           | SP-CTZ-2601 |              400 |        75 |                  30 |\n|          5 | Paracip 500  | OTC           | SP-PCM-2601 |              300 |        45 |                  30 |\n+------------+--------------+---------------+-------------+------------------+-----------+---------------------+",
+      "exit_code": 0
+    },
+    {
+      "id": "Q7",
+      "title": "Counterfeit alerts raised in the last 30 days, by type",
+      "lang": "sql",
+      "query": "SELECT alert_type, COUNT(*) AS alerts\nFROM COUNTERFEIT_ALERT\nWHERE raised_at >= NOW() - INTERVAL 30 DAY\nGROUP BY alert_type\nORDER BY alerts DESC;",
+      "output": "+------------+--------+\n| alert_type | alerts |\n+------------+--------+\n| UNKNOWN    |      2 |\n| DUPLICATE  |      2 |\n| TAMPERING  |      1 |\n+------------+--------+",
+      "exit_code": 0
+    },
+    {
+      "id": "Q8",
+      "title": "Audit trigger test: dispense 10 units, then read the row the trigger wrote",
+      "lang": "sql",
+      "query": "SET @sid := (SELECT s.stock_id FROM STOCK s JOIN BATCH b ON b.batch_id = s.batch_id\n             JOIN ORGANIZATIONS o ON o.org_id = s.org_id\n             WHERE b.batch_no = 'SP-PCM-2601' AND o.org_name = 'CarePlus Pharmacy');\nUPDATE STOCK SET quantity_available = quantity_available - 10 WHERE stock_id = @sid;\nSELECT audit_id, stock_id, change_type, old_quantity, new_quantity,\n       new_quantity - old_quantity AS quantity_change, changed_at\nFROM STOCK_AUDIT WHERE stock_id = @sid ORDER BY audit_id DESC LIMIT 1;",
+      "output": "+----------+----------+-------------+--------------+--------------+-----------------+-------------------------+\n| audit_id | stock_id | change_type | old_quantity | new_quantity | quantity_change | changed_at              |\n+----------+----------+-------------+--------------+--------------+-----------------+-------------------------+\n|       64 |       13 | UPDATE      |          550 |          540 |             -10 | 2026-11-29 20:47:52.127 |\n+----------+----------+-------------+--------------+--------------+-----------------+-------------------------+",
+      "exit_code": 0
+    },
+    {
+      "id": "Q9",
+      "title": "Business rules inside a stored procedure: over-quantity transfer is rejected",
+      "lang": "sql",
+      "query": "CALL sp_transfer_custody((SELECT batch_id FROM BATCH WHERE batch_no = 'SP-PCM-2601'),\n                         (SELECT org_id FROM ORGANIZATIONS WHERE org_name = 'CarePlus Pharmacy'),\n                         (SELECT org_id FROM ORGANIZATIONS WHERE org_name = 'Seva Health Trust'),\n                         999999, CONCAT('0x', REPEAT('0', 64)), @tid);",
+      "output": "ERROR 1644 (45000) at line 1: Transfer quantity exceeds available stock",
+      "exit_code": 1
+    },
+    {
+      "id": "Q10",
+      "title": "Integrity constraints: a duplicate batch number is rejected by UNIQUE(batch_no)",
+      "lang": "sql",
+      "query": "INSERT INTO BATCH (medicine_id, batch_no, mfg_date, expiry_date, quantity_produced, batch_hash, reg_tx_hash, registered_by)\nSELECT medicine_id, batch_no, mfg_date, expiry_date, 1, batch_hash, CONCAT('0x', REPEAT('f', 64)), registered_by\nFROM BATCH WHERE batch_no = 'SP-PCM-2601';",
+      "output": "ERROR 1062 (23000) at line 1: Duplicate entry 'SP-PCM-2601' for key 'BATCH.batch_no'",
+      "exit_code": 1
+    },
+    {
+      "id": "Q11",
+      "title": "Top pharmacy per medicine by units held (window function RANK)",
+      "lang": "sql",
+      "query": "SELECT brand_name, org_name, units\nFROM (SELECT m.brand_name, o.org_name, SUM(s.quantity_available) AS units,\n             RANK() OVER (PARTITION BY m.medicine_id ORDER BY SUM(s.quantity_available) DESC) AS rnk\n      FROM STOCK s\n      JOIN BATCH b         ON b.batch_id    = s.batch_id\n      JOIN MEDICINE m      ON m.medicine_id = b.medicine_id\n      JOIN ORGANIZATIONS o ON o.org_id      = s.org_id\n      WHERE o.org_type = 'PHARMACY' AND s.quantity_available > 0\n      GROUP BY m.medicine_id, m.brand_name, o.org_name) ranked\nWHERE rnk = 1\nORDER BY units DESC;",
+      "output": "+---------------+---------------------+-------+\n| brand_name    | org_name            | units |\n+---------------+---------------------+-------+\n| Paracip 500   | CarePlus Pharmacy   |  1540 |\n| Glucomet 500  | GreenCross Pharmacy |  1000 |\n| Cetirin 10    | WellCare Pharmacy   |   900 |\n| Vitacal D3    | WellCare Pharmacy   |   800 |\n| ORS-Plus      | CarePlus Pharmacy   |   700 |\n| Amoxil-S 500  | WellCare Pharmacy   |   600 |\n| Salbu Inhaler | GreenCross Pharmacy |   200 |\n+---------------+---------------------+-------+",
+      "exit_code": 0
+    },
+    {
+      "id": "Q12",
+      "title": "Scheduled event + derived attributes: the nightly job and the alerts it produced",
+      "lang": "sql",
+      "query": "SELECT EVENT_NAME, STATUS, INTERVAL_VALUE, INTERVAL_FIELD, EVENT_DEFINITION\nFROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'meditrace';\nCALL sp_generate_expiry_alerts();\nSELECT ea.alert_level, COUNT(*) AS stock_lines, SUM(s.quantity_available) AS units\nFROM EXPIRY_ALERT ea JOIN STOCK s ON s.stock_id = ea.stock_id\nWHERE ea.status <> 'CLOSED'\nGROUP BY ea.alert_level ORDER BY ea.alert_level;",
+      "output": "+----------------------+---------+----------------+----------------+----------------------------------+\n| EVENT_NAME           | STATUS  | INTERVAL_VALUE | INTERVAL_FIELD | EVENT_DEFINITION                 |\n+----------------------+---------+----------------+----------------+----------------------------------+\n| ev_daily_expiry_scan | ENABLED | 1              | DAY            | CALL sp_generate_expiry_alerts() |\n+----------------------+---------+----------------+----------------+----------------------------------+\n+-------------+-------------+-------+\n| alert_level | stock_lines | units |\n+-------------+-------------+-------+\n|          30 |           3 |  1200 |\n|          60 |          16 | 14320 |\n|          90 |          23 | 18220 |\n+-------------+-------------+-------+",
+      "exit_code": 0
+    },
+    {
+      "id": "M1",
+      "title": "Log a QR scan (insertOne; the collection's $jsonSchema validator checks it)",
+      "lang": "js",
+      "query": "db.scan_logs.insertOne({\n  batch_no: \"SP-PCM-2601\", user_id: 5, org_id: 5, result: \"GENUINE\",\n  db_hash: \"5f1c\u2026\", chain_hash: \"5f1c\u2026\", channel: \"qr\", scanned_at: new Date()\n});",
+      "output": "{\n  acknowledged: true,\n  insertedId: ObjectId('6b0c8f7838a5dbc72b68251a')\n}",
+      "exit_code": 0
+    },
+    {
+      "id": "M2",
+      "title": "Suspicious scans in the last 7 days, newest first (filter + projection + sort)",
+      "lang": "js",
+      "query": "db.scan_logs.find(\n  { result: { $in: [\"TAMPERED\", \"DUPLICATE\", \"UNKNOWN\"] },\n    scanned_at: { $gte: new Date(Date.now() - 7 * 24 * 3600 * 1000) } },\n  { _id: 0, batch_no: 1, result: 1, org_id: 1, scanned_at: 1 }\n).sort({ scanned_at: -1 });",
+      "output": "[\n  {\n    batch_no: 'SP-PCM-2603',\n    org_id: 3,\n    result: 'TAMPERED',\n    scanned_at: ISODate('2026-11-29T20:47:50.505Z')\n  },\n  {\n    batch_no: 'ML-SAL-2601',\n    org_id: 8,\n    result: 'DUPLICATE',\n    scanned_at: ISODate('2026-11-29T20:47:50.479Z')\n  },\n  {\n    batch_no: 'SP-ALP-2601',\n    org_id: 5,\n    result: 'DUPLICATE',\n    scanned_at: ISODate('2026-11-29T20:47:50.453Z')\n  },\n  {\n    batch_no: 'XX-123-999',\n    org_id: null,\n    result: 'UNKNOWN',\n    scanned_at: ISODate('2026-11-29T20:47:50.429Z')\n  },\n  {\n    batch_no: 'FAKE-PCM-0001',\n    org_id: 5,\n    result: 'UNKNOWN',\n    scanned_at: ISODate('2026-11-29T20:47:50.407Z')\n  }\n]",
+      "exit_code": 0
+    },
+    {
+      "id": "M3",
+      "title": "Scan count per result (aggregation pipeline)",
+      "lang": "js",
+      "query": "db.scan_logs.aggregate([\n  { $group: { _id: \"$result\", scans: { $sum: 1 } } },\n  { $sort: { scans: -1 } }\n]);",
+      "output": "[\n  { _id: 'GENUINE', scans: 6 },\n  { _id: 'DUPLICATE', scans: 2 },\n  { _id: 'UNKNOWN', scans: 2 },\n  { _id: 'TAMPERED', scans: 1 }\n]",
+      "exit_code": 0
+    },
+    {
+      "id": "M4",
+      "title": "Three nearest NGOs within 15 km of CarePlus Pharmacy, with distance ($geoNear on 2dsphere)",
+      "lang": "js",
+      "query": "const pharmacy = db.organization_geo.findOne({ name: \"CarePlus Pharmacy\" });\ndb.organization_geo.aggregate([\n  { $geoNear: { near: pharmacy.location, distanceField: \"distance_m\", maxDistance: 15000,\n                spherical: true, query: { org_type: \"NGO_CLINIC\" } } },\n  { $limit: 3 },\n  { $project: { _id: 0, name: 1, city: 1, distance_km: { $round: [{ $divide: [\"$distance_m\", 1000] }, 2] } } }\n]);",
+      "output": "[\n  { city: 'Bengaluru', name: 'Seva Health Trust', distance_km: 3.52 },\n  { city: 'Bengaluru', name: 'Hope Rural Clinic', distance_km: 12.24 },\n  { city: 'Bengaluru', name: 'Asha Free Clinic', distance_km: 12.34 }\n]",
+      "exit_code": 0
+    },
+    {
+      "id": "M5",
+      "title": "Prescriptions awaiting review, then confirm one (find + updateOne)",
+      "lang": "js",
+      "query": "printjson(db.prescriptions.find(\n  { confirmed_by_user: false },\n  { _id: 1, user_id: 1, \"extracted_medicines.matched_name\": 1, \"extracted_medicines.confidence\": 1 }\n).toArray());\nconst pending = db.prescriptions.findOne({ confirmed_by_user: false });\ndb.prescriptions.updateOne({ _id: pending._id }, { $set: { confirmed_by_user: true, confirmed_at: new Date() } });",
+      "output": "[\n  {\n    _id: ObjectId('6b0c8f77ac3d22535b8f8d7d'),\n    user_id: 8,\n    extracted_medicines: [\n      {\n        matched_name: 'Paracip 500 (Paracetamol 500 mg)',\n        confidence: 1\n      },\n      {\n        matched_name: 'Cetirin 10 (Cetirizine 10 mg)',\n        confidence: 1\n      },\n      {\n        matched_name: 'ORS-Plus (Oral Rehydration Salts 21 g)',\n        confidence: 1\n      }\n    ]\n  }\n]\n{\n  acknowledged: true,\n  insertedId: null,\n  matchedCount: 1,\n  modifiedCount: 1,\n  upsertedCount: 0\n}",
+      "exit_code": 0
+    },
+    {
+      "id": "M6",
+      "title": "Scans per day and result for the last 30 days ($match + $group on a formatted date)",
+      "lang": "js",
+      "query": "db.scan_logs.aggregate([\n  { $match: { scanned_at: { $gte: new Date(Date.now() - 30 * 24 * 3600 * 1000) } } },\n  { $group: { _id: { day: { $dateToString: { format: \"%Y-%m-%d\", date: \"$scanned_at\" } }, result: \"$result\" },\n              scans: { $sum: 1 } } },\n  { $sort: { \"_id.day\": 1, \"_id.result\": 1 } }\n]);",
+      "output": "[\n  { _id: { day: '2026-11-29', result: 'DUPLICATE' }, scans: 2 },\n  { _id: { day: '2026-11-29', result: 'GENUINE' }, scans: 6 },\n  { _id: { day: '2026-11-29', result: 'TAMPERED' }, scans: 1 },\n  { _id: { day: '2026-11-29', result: 'UNKNOWN' }, scans: 2 }\n]",
+      "exit_code": 0
+    },
+    {
+      "id": "M7",
+      "title": "Index check: the batch lookup uses the (batch_no, scanned_at) index, not a collection scan",
+      "lang": "js",
+      "query": "db.scan_logs.find({ batch_no: \"SP-PCM-2601\" }).sort({ scanned_at: -1 })\n  .explain(\"executionStats\").queryPlanner.winningPlan;",
+      "output": "{\n  stage: 'FETCH',\n  inputStage: {\n    stage: 'IXSCAN',\n    keyPattern: { batch_no: 1, scanned_at: -1 },\n    indexName: 'batch_no_1_scanned_at_-1',\n    isMultiKey: false,\n    multiKeyPaths: { batch_no: [], scanned_at: [] },\n    isUnique: false,\n    isSparse: false,\n    isPartial: false,\n    indexVersion: 2,\n    direction: 'forward',\n    indexBounds: {\n      batch_no: [ '[\"SP-PCM-2601\", \"SP-PCM-2601\"]' ],\n      scanned_at: [ '[MaxKey, MinKey]' ]\n    }\n  }\n}",
+      "exit_code": 0
+    }
+  ]
+}

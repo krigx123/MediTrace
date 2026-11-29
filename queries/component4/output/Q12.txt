@@ -1,0 +1,23 @@
+Q12 | Scheduled event + derived attributes: the nightly job and the alerts it produced
+
+SELECT EVENT_NAME, STATUS, INTERVAL_VALUE, INTERVAL_FIELD, EVENT_DEFINITION
+FROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'meditrace';
+CALL sp_generate_expiry_alerts();
+SELECT ea.alert_level, COUNT(*) AS stock_lines, SUM(s.quantity_available) AS units
+FROM EXPIRY_ALERT ea JOIN STOCK s ON s.stock_id = ea.stock_id
+WHERE ea.status <> 'CLOSED'
+GROUP BY ea.alert_level ORDER BY ea.alert_level;
+
+--- output ---
++----------------------+---------+----------------+----------------+----------------------------------+
+| EVENT_NAME           | STATUS  | INTERVAL_VALUE | INTERVAL_FIELD | EVENT_DEFINITION                 |
++----------------------+---------+----------------+----------------+----------------------------------+
+| ev_daily_expiry_scan | ENABLED | 1              | DAY            | CALL sp_generate_expiry_alerts() |
++----------------------+---------+----------------+----------------+----------------------------------+
++-------------+-------------+-------+
+| alert_level | stock_lines | units |
++-------------+-------------+-------+
+|          30 |           3 |  1200 |
+|          60 |          16 | 14320 |
+|          90 |          23 | 18220 |
++-------------+-------------+-------+
