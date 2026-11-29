@@ -192,8 +192,8 @@ def build_c7():
 def build_c8():
     r = component_doc("Component 8: Design of Forms, Security and Validation", "How MediTrace protects identities, records and prescriptions, and how every form validates input")
     rubric_table(r, [
-        ("Implementation: use of modern engineering tools", "2", "React + Vite, Flask, MySQL 8 roles/triggers/procedures, MongoDB validators, Solidity/Hardhat, bcrypt, JWT, AES-GCM, Tesseract, Docker (Section 1)"),
-        ("Front-end design", "2", "Validated forms with inline errors, role-based navigation, screenshots (Section 3)"),
+        ("Implementation: use of modern engineering tools", "2", "React + Vite, Flask, MySQL 8 roles/triggers/procedures, MongoDB validators, Solidity/Hardhat, bcrypt, JWT, AES-GCM, Tesseract, Docker (Sections 1 and 3)"),
+        ("Front-end design", "2", "Validated forms with inline errors, role-based navigation, screenshots (Section 2.2)"),
         ("File maintenance and updating", "2", "This document, source code and the final report"),
         ("Viva", "4", "Viva preparation section"),
     ])
