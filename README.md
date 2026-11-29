@@ -31,7 +31,7 @@ docker compose up --build
 Then open http://localhost:5000. Demo data is created automatically on first start.
 
 ### Option B: Local
-Prerequisites: Python 3.11+, Node 20+, MySQL 8 (root password `root`, or set `MYSQL_ROOT_PASSWORD`), MongoDB 7, and Tesseract OCR (`apt install tesseract-ocr` / `brew install tesseract` / Windows installer).
+Prerequisites: Python 3.11+, Node 20+, MySQL 8 (root password `root`, or set `MYSQL_ROOT_PASSWORD`), MongoDB 7, and Tesseract OCR (`apt install tesseract-ocr` / `brew install tesseract` / the Windows installer; on Windows set `TESSERACT_CMD` to the full path of `tesseract.exe` if it is not on PATH). All settings live in `backend/config.py` and can be overridden with environment variables or a `backend/.env` file.
 
 ```bash
 # 1. blockchain node (keep running in its own terminal)

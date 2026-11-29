@@ -23,7 +23,11 @@ MATCH_THRESHOLD = 60
 
 
 def run_ocr(img_bytes):
+    import os
+
     import pytesseract
+    if os.environ.get("TESSERACT_CMD"):   # e.g. C:\\Program Files\\Tesseract-OCR\\tesseract.exe on Windows
+        pytesseract.pytesseract.tesseract_cmd = os.environ["TESSERACT_CMD"]
     img = Image.open(io.BytesIO(img_bytes))
     img = ImageOps.grayscale(ImageOps.exif_transpose(img))
     if img.width < 1000:  # upscale small photos for better recognition
