@@ -1,0 +1,20 @@
+{
+  "name": "meditrace-blockchain",
+  "version": "1.0.0",
+  "description": "MediTrace smart contract (Hardhat)",
+  "main": "index.js",
+  "scripts": {
+    "compile": "hardhat compile && node scripts/export-abi.js",
+    "node": "hardhat node --hostname 0.0.0.0",
+    "deploy": "hardhat run scripts/deploy.js --network localhost"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ethers": "^3.1.4",
+    "ethers": "^6.17.0",
+    "hardhat": "^2.22.17",
+    "solc": "^0.8.24"
+  }
+}

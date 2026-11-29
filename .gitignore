@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+backend/chain_state.json
+node_modules/
+frontend/dist/
+blockchain/artifacts/
+blockchain/cache/
+blockchain/deployment.json
+.DS_Store
+docs/_build/
