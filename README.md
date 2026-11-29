@@ -61,6 +61,13 @@ Or run `npm run build` once in `frontend/`, and Flask serves the UI on http://lo
 
 Public verification: http://localhost:5000/verify/SP-PCM-2601
 
+## Tests
+With the stack running and freshly seeded (`python manage.py reset`):
+```bash
+cd backend && pip install pytest && python -m pytest -q tests
+```
+The 17 end-to-end checks cover login, every role's dashboard, genuine/unknown/tampered/duplicate verification, over-quantity transfers, duplicate batches, unverified organisations, restricted-schedule donation and geo-ranked matching.
+
 ## Repository layout
 ```
 backend/            Flask API (routes/, services.py, chain.py, security.py, validation.py, manage.py, seed.py)

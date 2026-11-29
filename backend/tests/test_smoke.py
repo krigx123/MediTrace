@@ -1,0 +1,78 @@
+"""End-to-end smoke tests against the live stack (MySQL + MongoDB + Hardhat) with seeded data.
+
+    cd backend && python manage.py reset && python -m pytest -q tests
+"""
+import pytest
+
+from app import app
+
+PW = "Meditrace@123"
+USERS = ["sunrise", "karnamed", "careplus", "seva", "inspector", "quickmeds"]
+
+
+@pytest.fixture(scope="module")
+def c():
+    return app.test_client()
+
+
+def token(c, user):
+    r = c.post("/api/auth/login", json={"username": user, "password": PW})
+    assert r.status_code == 200, r.json
+    return {"Authorization": "Bearer " + r.json["token"]}
+
+
+def test_health(c):
+    h = c.get("/api/health").json
+    assert h["mysql"] and h["mongodb"] and h["blockchain"]["contract_deployed"]
+
+
+def test_wrong_password_rejected(c):
+    assert c.post("/api/auth/login", json={"username": "careplus", "password": "nope12345"}).status_code == 401
+
+
+@pytest.mark.parametrize("user", USERS)
+def test_dashboard_for_every_role(c, user):
+    assert c.get("/api/dashboard", headers=token(c, user)).status_code == 200
+
+
+@pytest.mark.parametrize("code,expected", [("SP-PCM-2601", "GENUINE"), ("FAKE-0000", "UNKNOWN"), ("SP-PCM-2603", "TAMPERED")])
+def test_verification(c, code, expected):
+    assert c.post("/api/verify", json={"code": code}).json["result"] == expected
+
+
+def test_duplicate_label_detected(c):
+    r = c.post("/api/verify", headers=token(c, "greencross"), json={"code": "SP-ALP-2601"})
+    assert r.json["result"] == "DUPLICATE"
+
+
+def test_transfer_more_than_held_is_rejected(c):
+    r = c.post("/api/transfers", headers=token(c, "careplus"), json={"batch_no": "SP-PCM-2601", "to_org_id": 8, "quantity": 10 ** 6})
+    assert r.status_code in (400, 422)
+
+
+def test_duplicate_batch_rejected(c):
+    meds = c.get("/api/medicines?mine=1", headers=token(c, "sunrise")).json
+    r = c.post("/api/batches", headers=token(c, "sunrise"), json={
+        "medicine_id": meds[0]["medicine_id"], "batch_no": "SP-PCM-2601", "mfg_date": "2026-01-01",
+        "expiry_date": "2030-01-01", "quantity_produced": 10})
+    assert r.status_code == 409
+
+
+def test_unverified_org_cannot_transact(c):
+    r = c.post("/api/transfers", headers=token(c, "quickmeds"), json={"batch_no": "SP-PCM-2601", "to_org_id": 8, "quantity": 1})
+    assert r.status_code == 403
+
+
+def test_restricted_schedule_cannot_be_listed(c):
+    h = token(c, "wellcare")
+    stock = {s["batch_no"]: s for s in c.get("/api/stock", headers=h).json}
+    r = c.post("/api/donations/listings", headers=h, json={"stock_id": stock["SP-AMX-2601"]["stock_id"], "quantity_offered": 1})
+    assert r.status_code == 422
+
+
+def test_ngo_candidates_ranked_by_distance(c):
+    h = token(c, "hope")
+    reqs = c.get("/api/donations/requests", headers=h).json
+    cands = c.get(f"/api/donations/requests/{reqs[0]['request_id']}/candidates", headers=h).json
+    d = [x["distance_km"] for x in cands if x["distance_km"] is not None]
+    assert d == sorted(d)
