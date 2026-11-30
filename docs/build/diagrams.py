@@ -55,6 +55,37 @@ REL = [
 ]
 
 
+MONGO = {
+    "SCAN_LOGS": ["_id*", "batch_no", "result", "db_hash", "chain_hash", "scanned_at", "~device_info"],
+    "PRESCRIPTIONS": ["_id*", "image_id", "ocr_text_enc", "~extracted_medicines", "confirmed_by_user", "uploaded_at"],
+    "ORGANIZATION_GEO": ["_id*", "name", "org_type", "~location"],
+}
+CROSS = [("X1", "scanned_in", "BATCH", "1", "SCAN_LOGS", "N"), ("X2", "scans", "USER_ACCOUNT", "1", "SCAN_LOGS", "N"),
+         ("X3", "uploads", "USER_ACCOUNT", "1", "PRESCRIPTIONS", "N"), ("X4", "located_at", "ORGANIZATIONS", "1", "ORGANIZATION_GEO", "1")]
+
+
+def er_legend():
+    d = [f'digraph L {{ rankdir=TB; {FONT}; node[{FONT}, fontsize=11]; nodesep=0.15; ranksep=0.12;',
+         'label=<<B>Legend</B>>; labelloc=t; fontsize=13;',
+         'subgraph cluster_l { style=rounded; color="#475569"; label="";']
+    items = [("e1", 'shape=box, style=filled, fillcolor="#2563eb", fontcolor=white, label="ENTITY", width=1.3', "MySQL entity (table)"),
+             ("e2", 'shape=box, style="filled,rounded", fillcolor="#2563eb", fontcolor=white, label="ASSOCIATIVE", width=1.3', "Associative entity (resolves M:N)"),
+             ("e3", 'shape=box, style="filled,dashed", fillcolor="#e0e7ff", label="COLLECTION", width=1.3', "MongoDB entity (collection)"),
+             ("r1", 'shape=diamond, style=filled, fillcolor="#bbf7d0", label="rel", width=1.0', "Relationship within one store"),
+             ("r2", 'shape=diamond, style="filled,dashed", fillcolor="#fef3c7", label="rel", width=1.0', "Cross-store relationship (ID reference, no real FK)"),
+             ("a1", 'shape=ellipse, style=filled, fillcolor="#fbcfe8", label=<<U>key</U>>', "Attribute (underlined = key)"),
+             ("a2", 'shape=ellipse, style="filled,dashed", fillcolor="#fbcfe8", label="derived"', "Derived attribute / nested document"),
+             ("c1", 'shape=plaintext, label="1  N  M"', "Cardinality; double line = total participation")]
+    prev = None
+    for nid, attrs, text in items:
+        d.append(f'subgraph {{ rank=same; "{nid}" [{attrs}]; "{nid}t" [shape=plaintext, label="{text}", fontsize=11]; "{nid}" -> "{nid}t" [style=invis]; }}')
+        if prev:
+            d.append(f'"{prev}" -> "{nid}" [style=invis];')
+        prev = nid
+    d.append("} }")
+    render("er_legend", "\n".join(d))
+
+
 def er():
     lines = [f'graph ER {{ layout=neato; overlap=false; sep="+12"; splines=true; {FONT}; node[{FONT}, fontsize=11]; edge[{FONT}, fontsize=12];']
     for e, attrs in ENT.items():
@@ -72,8 +103,39 @@ def er():
         lines.append(f'"{rid}" [label="{rid}\\n{name}", shape=diamond, style=filled, fillcolor="#bbf7d0", fontsize=10];')
         lines.append(f'"{a}" -- "{rid}" [label="{ca}", len=2.2];')
         lines.append(f'"{rid}" -- "{b}" [label="{cb}", len=2.2{", color=\"black:white:black\"" if total else ""}];')
+    for e, attrs in MONGO.items():
+        lines.append(f'"{e}" [shape=box, style="filled,dashed", fillcolor="#e0e7ff", fontcolor="#1e3a8a", fontsize=14, penwidth=2];')
+        for a in attrs:
+            key, nested = a.endswith("*"), a.startswith("~")
+            label = a.strip("*~")
+            lab = f"<<U>{label}</U>>" if key else f'"{label}"'
+            lines.append(f'"{e}.{label}" [label={lab}, shape=ellipse, style="{"filled,dashed" if nested else "filled"}", fillcolor="#fbcfe8", fontsize=10, height=0.3];')
+            lines.append(f'"{e}" -- "{e}.{label}" [len=1.1, color="#555555"];')
+    for rid, name, a, ca, b, cb in CROSS:
+        lines.append(f'"{rid}" [label="{name}", shape=diamond, style="filled,dashed", fillcolor="#fef3c7", fontsize=10];')
+        lines.append(f'"{a}" -- "{rid}" [label="{ca}", len=2.4, style=dashed];')
+        lines.append(f'"{rid}" -- "{b}" [label="{cb}", len=2.4, style=dashed];')
     lines.append("}")
-    render("er_diagram", "\n".join(lines), engine="neato")
+    render("er_diagram_body", "\n".join(lines), engine="neato")
+    er_legend()
+    # compose: title + diagram + legend in the bottom-right corner
+    from PIL import Image, ImageDraw, ImageFont
+    body = Image.open(os.path.join(FIG, "er_diagram_body.png")).convert("RGB")
+    leg = Image.open(os.path.join(FIG, "er_legend.png")).convert("RGB")
+    scale = min(1.0, body.width * 0.30 / leg.width)
+    leg = leg.resize((int(leg.width * scale), int(leg.height * scale)))
+    title_h = 150
+    W, H = body.width, body.height + title_h + leg.height + 60
+    out = Image.new("RGB", (W, H), "white")
+    out.paste(body, (0, title_h))
+    out.paste(leg, (W - leg.width - 40, title_h + body.height + 20))
+    dr = ImageDraw.Draw(out)
+    try:
+        f = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 90)
+    except OSError:
+        f = ImageFont.load_default()
+    dr.text((60, 30), "MediTrace – ER diagram (Chen notation)", fill="black", font=f)
+    out.save(os.path.join(FIG, "er_diagram.png"))
 
 
 # ------------------------------------------------------------------ relational schema

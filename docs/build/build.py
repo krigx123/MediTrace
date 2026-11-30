@@ -162,7 +162,7 @@ def build_c6():
         "for the same (batch_id, org_id), or a second alert for the same (stock_id, alert_level)). Derived values "
         "(days_to_expiry, expiry status, quantity_change) are computed in the views v_batch_status and v_current_holdings and in "
         "queries, never stored.", indent=False)
-    r.figure(fig("relational_schema.png"), "Final BCNF relational schema of MediTrace", width_cm=17, max_height_cm=14)
+    r.p("The standalone versions of Figures 0–3 (with their own titles, for printing) are in docs/figures/normalization/.", indent=False)
     viva(r, [
         ("What anomaly would the unnormalised STOCK_RAW cause?", "Update anomaly: changing CarePlus's licence number means editing every stock row. Insertion anomaly: a new pharmacy cannot be recorded until it holds stock. Deletion anomaly: selling the last unit of the only batch deletes the pharmacy's details."),
         ("Why is STOCK in 2NF only after decomposition?", "With key (org_id, batch_no), org_name depends only on org_id and expiry_date only on batch_no, which are partial dependencies. After the split only quantity_available remains, and it depends on the whole pair."),

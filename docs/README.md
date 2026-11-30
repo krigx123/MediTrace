@@ -14,7 +14,8 @@ They are generated from the live system by `docs/build/build.py`, so all query o
 | 11: Demo and final report | 10 | `Component_11_Final_Report` | Final report in the prescribed RVCE format (cover, certificate, acknowledgement, abstract, TOC, list of figures, chapters 1–7, references, appendix of snapshots) |
 
 Supporting material:
-- `figures/`: ER diagram, relational schema, DFD level 0/1/2, architecture (PNG and Graphviz `.dot` sources), UI screenshots, and query execution images.
+- `figures/normalization/`: Figures 0–3 (UNF → 1NF → 2NF → 3NF schema diagrams with FK arrows), each titled for printing plus an untitled `_bare` copy used in the reports.
+- `figures/`: ER diagram (Chen notation, with legend and the MongoDB collections), relational schema, DFD level 0/1/2, architecture (PNG and Graphviz `.dot` sources), UI screenshots, and query execution images.
 - `../queries/component4/`: the query files, the runner, and the raw outputs (`output/*.txt`).
 
 ## Before you submit

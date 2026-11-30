@@ -1,0 +1,19 @@
+digraph L { rankdir=TB; fontname="Helvetica"; node[fontname="Helvetica", fontsize=11]; nodesep=0.15; ranksep=0.12;
+label=<<B>Legend</B>>; labelloc=t; fontsize=13;
+subgraph cluster_l { style=rounded; color="#475569"; label="";
+subgraph { rank=same; "e1" [shape=box, style=filled, fillcolor="#2563eb", fontcolor=white, label="ENTITY", width=1.3]; "e1t" [shape=plaintext, label="MySQL entity (table)", fontsize=11]; "e1" -> "e1t" [style=invis]; }
+subgraph { rank=same; "e2" [shape=box, style="filled,rounded", fillcolor="#2563eb", fontcolor=white, label="ASSOCIATIVE", width=1.3]; "e2t" [shape=plaintext, label="Associative entity (resolves M:N)", fontsize=11]; "e2" -> "e2t" [style=invis]; }
+"e1" -> "e2" [style=invis];
+subgraph { rank=same; "e3" [shape=box, style="filled,dashed", fillcolor="#e0e7ff", label="COLLECTION", width=1.3]; "e3t" [shape=plaintext, label="MongoDB entity (collection)", fontsize=11]; "e3" -> "e3t" [style=invis]; }
+"e2" -> "e3" [style=invis];
+subgraph { rank=same; "r1" [shape=diamond, style=filled, fillcolor="#bbf7d0", label="rel", width=1.0]; "r1t" [shape=plaintext, label="Relationship within one store", fontsize=11]; "r1" -> "r1t" [style=invis]; }
+"e3" -> "r1" [style=invis];
+subgraph { rank=same; "r2" [shape=diamond, style="filled,dashed", fillcolor="#fef3c7", label="rel", width=1.0]; "r2t" [shape=plaintext, label="Cross-store relationship (ID reference, no real FK)", fontsize=11]; "r2" -> "r2t" [style=invis]; }
+"r1" -> "r2" [style=invis];
+subgraph { rank=same; "a1" [shape=ellipse, style=filled, fillcolor="#fbcfe8", label=<<U>key</U>>]; "a1t" [shape=plaintext, label="Attribute (underlined = key)", fontsize=11]; "a1" -> "a1t" [style=invis]; }
+"r2" -> "a1" [style=invis];
+subgraph { rank=same; "a2" [shape=ellipse, style="filled,dashed", fillcolor="#fbcfe8", label="derived"]; "a2t" [shape=plaintext, label="Derived attribute / nested document", fontsize=11]; "a2" -> "a2t" [style=invis]; }
+"a1" -> "a2" [style=invis];
+subgraph { rank=same; "c1" [shape=plaintext, label="1  N  M"]; "c1t" [shape=plaintext, label="Cardinality; double line = total participation", fontsize=11]; "c1" -> "c1t" [style=invis]; }
+"a2" -> "c1" [style=invis];
+} }

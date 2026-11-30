@@ -81,8 +81,8 @@ def ch3_er(r, no=3):
         f"Figure {r.fig_no + 1} shows the resulting relations with their primary keys and the foreign-key references between them.")
     r.table(["Step", "Mapping rule", "Application in MediTrace"], MAPPING, widths=[1.2, 5.3, 10.1], size=9.5,
             caption="ER-to-relational mapping steps")
-    r.figure(fig("relational_schema.png"), "ER to Relational Model mapping of MediTrace (PK underlined, FK italic, arrows point to the referenced key)",
-             width_cm=17, max_height_cm=14)
+    r.figure(fig("normalization", "fig3_3nf_bare.png"), "ER to Relational Model mapping of MediTrace (underlined = PK, arrow = FK to the referenced key, dashed = cross-store reference to MongoDB)",
+             width_cm=16, max_height_cm=21)
 
 
 def ch4_dfd(r, no=4):
@@ -169,6 +169,8 @@ def ch5_normalization(r, no=5, with_query_report=True):
     r.table(["Relation", "Functional dependencies", "Candidate keys"], FDS, widths=[3.4, 9.0, 4.2], size=9,
             caption="Functional dependencies and candidate keys of the final relations")
 
+    r.figure(fig("normalization", "fig0_unf_bare.png"), "MediTrace schema in Unnormalized Form (UNF): nested relations with repeating groups",
+             width_cm=17, max_height_cm=9)
     r.h2(f"{no}.3 First Normal Form (1NF)")
     r.p("Unnormalised relation STOCK_RAW(org_name, org_type, licence_no, batch_no, medicine, schedule, donation_allowed, "
         "mfg_date, expiry_date, quantity, alert_levels, transfers). alert_levels and transfers are repeating groups: one "
@@ -186,6 +188,8 @@ def ch5_normalization(r, no=5, with_query_report=True):
     r.table(["stock_id", "alert_level", "generated_on", "status"], [
         ("13", "60", "2026-11-29", "LISTED"), ("13", "90", "2026-11-29", "LISTED"), ("28", "60", "2026-11-29", "LISTED"), ("28", "90", "2026-11-29", "LISTED")],
         size=9, caption="1NF: EXPIRY_ALERT holds one level per row (key: stock_id, alert_level)")
+    r.figure(fig("normalization", "fig1_1nf_bare.png"), "MediTrace schema in First Normal Form (1NF): atomic attributes, repeating groups flattened, composite primary keys",
+             width_cm=17, max_height_cm=9)
 
     r.h2(f"{no}.4 Second Normal Form (2NF)")
     r.p("In STOCK_1NF the key is (org_id, batch_no), but most attributes depend on only part of it:")
@@ -199,6 +203,8 @@ def ch5_normalization(r, no=5, with_query_report=True):
         "Every other relation has a single-attribute primary key, so it cannot have partial dependencies.")
     r.table(["stock_id", "batch_id", "org_id", "quantity_available"], [("13", "1", "5", "490"), ("28", "8", "5", "980"), ("14", "1", "6", "800")],
             size=9, caption="2NF: STOCK keeps only the fact that depends on the whole (batch, organisation) pair")
+    r.figure(fig("normalization", "fig2_2nf_bare.png"), "MediTrace schema in Second Normal Form (2NF): partial dependencies removed, surrogate keys introduced; "
+             "the notes mark the transitive dependencies that 3NF removes", width_cm=16, max_height_cm=21)
 
     r.h2(f"{no}.5 Third Normal Form (3NF)")
     r.p("The 2NF relations were then checked for transitive dependencies (key → non-prime attribute → another non-prime "
@@ -226,6 +232,8 @@ def ch5_normalization(r, no=5, with_query_report=True):
         "BATCH or ORGANIZATIONS.")
     r.table(["schedule_code", "donation_allowed", "min_shelf_life_days"], [("OTC", "1", "30"), ("G", "1", "30"), ("H", "0", "0"), ("H1", "0", "0"), ("X", "0", "0")],
             size=9, caption="3NF: SCHEDULE_RULE stores each schedule's donation policy once")
+    r.figure(fig("normalization", "fig3_3nf_bare.png"), "MediTrace schema in Third Normal Form (3NF/BCNF): transitive dependencies removed; referential integrity constraints",
+             width_cm=16, max_height_cm=21)
 
     r.h2(f"{no}.6 Boyce-Codd Normal Form (BCNF)")
     r.p(f"For BCNF, every determinant must be a candidate key. In Table {r._fd_table} every left-hand side is a primary key or a column "
