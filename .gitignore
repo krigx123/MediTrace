@@ -10,3 +10,4 @@ blockchain/deployment.json
 .DS_Store
 docs/_build/
 docs/build/.cache/
+backend/.deps_installed

@@ -69,6 +69,10 @@ def create_app():
             return jsonify(error=msg), 422
         if code == 1062:
             return jsonify(error="Duplicate value: " + str(msg).split("for key")[0]), 409
+        if code == 1045:
+            app.logger.error("MySQL login failed for user %s. Run `python manage.py reset` (set MYSQL_ROOT_PASSWORD "
+                             "in backend/.env first) so the application user is created.", config.MYSQL["user"])
+            return jsonify(error="Database login failed: run `python manage.py reset` in backend/ (see README)"), 503
         if code in (3819, 1452, 1451):
             return jsonify(error="Database constraint violated: " + str(msg)), 422
         app.logger.exception(e)

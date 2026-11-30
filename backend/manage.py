@@ -46,8 +46,14 @@ def split_sql(text):
 
 
 def init_db():
-    conn = pymysql.connect(host=config.MYSQL["host"], port=config.MYSQL["port"], user=config.MYSQL_ROOT_USER,
-                           password=config.MYSQL_ROOT_PASSWORD, autocommit=True)
+    try:
+        conn = pymysql.connect(host=config.MYSQL["host"], port=config.MYSQL["port"], user=config.MYSQL_ROOT_USER,
+                               password=config.MYSQL_ROOT_PASSWORD, autocommit=True)
+    except pymysql.err.OperationalError as e:
+        if e.args[0] == 1045:
+            sys.exit(f"MySQL refused the root login ({config.MYSQL_ROOT_USER}). Put your MySQL root password in "
+                     "backend/.env as MYSQL_ROOT_PASSWORD=... (see backend/.env.example) and run this again.")
+        sys.exit(f"Cannot reach MySQL at {config.MYSQL['host']}:{config.MYSQL['port']}: {e.args[-1]}")
     for name in sorted(f for f in os.listdir(SQL_DIR) if re.match(r"^0\d_.*\.sql$", f)):
         with open(os.path.join(SQL_DIR, name)) as fh:
             for stmt in split_sql(fh.read()):

@@ -30,13 +30,20 @@ docker compose up --build
 ```
 Then open http://localhost:5000. Demo data is created automatically on first start.
 
-### Option B: Local
+### Option B on Windows: one click
+1. Install Python 3.11+ (tick "Add to PATH"), Node.js 20+, MySQL 8 and MongoDB 7 (both as Windows services), and Tesseract OCR.
+2. Double-click **`start.bat`**. The first run asks for your MySQL root password (saved in `backend\.env`), installs packages and builds the UI. Every run starts the blockchain node, resets the demo data, starts the app and opens http://localhost:5000.
+3. Double-click **`stop.bat`** to stop it.
+
+### Option B: Local (manual)
 Prerequisites: Python 3.11+, Node 20+, MySQL 8 (root password `root`, or set `MYSQL_ROOT_PASSWORD`), MongoDB 7, and Tesseract OCR (`apt install tesseract-ocr` / `brew install tesseract` / the Windows installer; on Windows set `TESSERACT_CMD` to the full path of `tesseract.exe` if it is not on PATH). All settings live in `backend/config.py` and can be overridden with environment variables or a `backend/.env` file.
 
 ```bash
 # 1. blockchain node (keep running in its own terminal)
 cd blockchain && npm install && npx hardhat node
 ```
+Copy `backend/.env.example` to `backend/.env` and set `MYSQL_ROOT_PASSWORD` to your MySQL root password.
+
 ```bash
 # 2. backend: creates the schema, deploys the contract and loads demo data
 cd backend && pip install -r requirements.txt && python manage.py reset && python app.py
