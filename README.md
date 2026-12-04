@@ -19,6 +19,8 @@ batches when a pack is scanned, and sends near-expiry stock to the nearest verif
 - Custody transfer: signed by the sender's custody wallet; the contract and `sp_transfer_custody` both make sure only a current holder can send, and never more than it holds. Every stock change is written to an append-only audit table by triggers.
 - Verification (QR camera or typed code, works without login): re-hashes the MySQL record and compares it with the chain → GENUINE / TAMPERED / DUPLICATE (cloned label) / UNKNOWN. Every scan goes to MongoDB, and anything other than GENUINE raises a counterfeit alert.
 - Near-expiry: MySQL `EVENT` runs `sp_generate_expiry_alerts()` nightly (90/60/30 days). Pharmacies list eligible stock, NGOs raise requests, and matching ranks donors by distance with MongoDB `$geoNear`. `sp_match_redistribution` blocks Schedule H/H1/X drugs and stock with too little shelf life. Shipment is an on-chain custody transfer.
+- Reports: 13 SQL and 5 MongoDB reports run from the UI with parameters, shown with their SQL / pipeline, exported to CSV or printed as PDF; scoped to the user's organisation.
+- Waste-risk forecast: a linear trend over each stock line's last 30 days of net sales (from the audit trail) projected to expiry, with risk levels, recommendations and one-click auto-listing of donatable surplus.
 - Prescription OCR (Tesseract + rapidfuzz) suggests the medicines it read and nearby pharmacy stock. Images and text are stored AES-256-GCM encrypted.
 - Role dashboards (Chart.js), a network map (Leaflet), provenance timelines, and the raw on-chain event view.
 
@@ -73,7 +75,7 @@ With the stack running and freshly seeded (`python manage.py reset`):
 ```bash
 cd backend && pip install pytest && python -m pytest -q tests
 ```
-The 17 end-to-end checks cover login, every role's dashboard, genuine/unknown/tampered/duplicate verification, over-quantity transfers, duplicate batches, unverified organisations, restricted-schedule donation and geo-ranked matching.
+The 24 end-to-end checks cover every report for every role, report scoping and validation, the forecast, login, every role's dashboard, genuine/unknown/tampered/duplicate verification, over-quantity transfers, duplicate batches, unverified organisations, restricted-schedule donation and geo-ranked matching.
 
 ## Repository layout
 ```

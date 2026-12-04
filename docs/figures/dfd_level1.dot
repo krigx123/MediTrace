@@ -9,6 +9,7 @@ digraph D1 { rankdir=TB; nodesep=0.35; ranksep=0.9; fontname="Helvetica"; node[f
 "P4" [label="4.0\nVerify Batch &\nDetect Counterfeit", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
 "P5" [label="5.0\nMonitor Expiry &\nRedistribute", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
 "P6" [label="6.0\nPrescription\nOCR", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P7" [label="7.0\nReports &\nForecast", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
 "D1" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D1 ORGANIZATIONS / USER_ACCOUNT</TD></TR></TABLE>>, shape=plain];
 "D2" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D2 MEDICINE / SCHEDULE_RULE / BATCH</TD></TR></TABLE>>, shape=plain];
 "D3" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D3 STOCK / CUSTODY_TRANSFER / STOCK_AUDIT</TD></TR></TABLE>>, shape=plain];
@@ -23,4 +24,6 @@ digraph D1 { rankdir=TB; nodesep=0.35; ranksep=0.9; fontname="Helvetica"; node[f
 "PUB" -> "P4" [label="QR / code"]; "ORG" -> "P4"; "D2" -> "P4" [label="record"]; "BC" -> "P4" [label="on-chain hash"]; "P4" -> "D6" [label="scan log"]; "P4" -> "D4" [label="alert"]; "P4" -> "PUB" [label="verdict"]; "D4" -> "INS";
 "D3" -> "P5" [label="stock, expiry"]; "ORG" -> "P5" [label="listings, requests"]; "D7" -> "P5" [label="distances"]; "P5" -> "D5"; "P5" -> "P3" [label="ship donation"];
 "ORG" -> "P6" [label="prescription image"]; "D2" -> "P6" [label="catalogue"]; "P6" -> "D8" [label="encrypted image + text"]; "D3" -> "P6" [label="nearby stock"]; "P6" -> "ORG" [label="matches"];
+"D3" -> "P7" [label="stock, audit trail"]; "D5" -> "P7" [label="alerts, donations"]; "D6" -> "P7" [label="scan stats"]; "D7" -> "P7" [label="geo"];
+"ORG" -> "P7" [label="report + parameters"]; "P7" -> "ORG" [label="table, CSV, PDF, forecast"]; "P7" -> "D5" [label="auto-listed surplus"];
 }

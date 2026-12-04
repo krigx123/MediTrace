@@ -28,7 +28,7 @@ export default function Dashboard() {
               <div className="card kpi"><div className="label">Batches held</div><div className="value">{num(d.kpi.batches)}</div></div>
               <div className="card kpi"><div className="label">Units in stock</div><div className="value">{num(d.kpi.units)}</div></div>
               <div className="card kpi"><div className="label">Near expiry (≤ 90 days)</div><div className="value" style={{ color: "var(--warn)" }}>{num(d.kpi.near_expiry_units)}</div>
-                <Link to="/expiry" className="small">{d.open_expiry_alerts} stock lines flagged →</Link></div>
+                <Link to="/expiry" className="small">{d.open_expiry_alerts} stock line{d.open_expiry_alerts === 1 ? "" : "s"} flagged →</Link></div>
               {user.role === "INSPECTOR"
                 ? <div className="card kpi"><div className="label">Organisations awaiting verification</div><div className="value">{d.pending_orgs}</div><Link to="/organizations" className="small">Review →</Link></div>
                 : <div className="card kpi"><div className="label">Counterfeit alerts raised</div><div className="value" style={{ color: "var(--danger)" }}>{d.counterfeit.reduce((a, b) => a + b.alerts, 0)}</div><Link to="/counterfeit" className="small">View →</Link></div>}
@@ -75,11 +75,11 @@ export default function Dashboard() {
                 ) : <div className="empty">No redistributions yet.</div>}
               </div>
               <div className="card">
-                <h3>Custody transfers, last 30 days</h3>
+                <h3>Custody transfers, last 90 days</h3>
                 {d.transfers_30d.length ? (
                   <Bar data={{ labels: d.transfers_30d.map((x) => x.day), datasets: [{ label: "Units moved", data: d.transfers_30d.map((x) => Number(x.units)), backgroundColor: "#175cd3", borderRadius: 6 }] }}
                     options={{ plugins: { legend: { display: false } } }} />
-                ) : <div className="empty">No transfers in the last 30 days.</div>}
+                ) : <div className="empty">No transfers in the last 90 days.</div>}
               </div>
             </div>
           </>

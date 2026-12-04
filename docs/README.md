@@ -11,6 +11,7 @@ They are generated from the live system by `docs/build/build.py`, so all query o
 | 8: Forms, security and validation | 10 | `Component_8_Forms_Security_Validation` | Tools used, security layers, validation rules for every form, screenshots of validation, GRANT script, viva Q&A |
 | 9: Demo and draft report | 30 | `Component_9_Draft_Report` | Full draft report plus a 10-minute **demonstration script** (last chapter) |
 | 10: Innovative experiment | 10 | `Component_10_Innovative_Experiment` | Societal concern, recent trends (blockchain, OCR/AI, geo-NoSQL), automation techniques, measured results |
+| **Evaluation guide (7–11)** | — | `Evaluation_Guide_Components_7_to_11` | Every rubric row of Components 7–11 mapped to report sections, demo steps and viva points: bring it to each evaluation |
 | 11: Demo and final report | 10 | `Component_11_Final_Report` | Final report in the prescribed RVCE format (cover, certificate, acknowledgement, abstract, TOC, list of figures, chapters 1–7, references, appendix of snapshots) |
 
 Supporting material:

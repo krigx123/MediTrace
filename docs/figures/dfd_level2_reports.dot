@@ -1,0 +1,20 @@
+digraph D2c { rankdir=TB; nodesep=0.45; fontname="Helvetica"; node[fontname="Helvetica"]; edge[fontname="Helvetica", fontsize=9, color="#334155"];
+"U" [label="Organisation user /\nInspector", shape=box, style="filled", fillcolor="#1f2937", fontcolor=white, fontsize=13];
+"P71" [label="7.1\nChoose report\n& parameters", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P72" [label="7.2\nValidate,\nauthorise & scope", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P73" [label="7.3\nRun SQL query\n(bound params)", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P74" [label="7.4\nRun MongoDB\naggregation", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P75" [label="7.5\nFormat & export\n(table/CSV/PDF)", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P76" [label="7.6\nFit sales trend\n& project to expiry", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"P77" [label="7.7\nAuto-list\nforecast surplus", shape=circle, style=filled, fillcolor="#0f766e", fontcolor=white, fontsize=11, width=1.5, fixedsize=true];
+"RC" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">Report catalogue (whitelist)</TD></TR></TABLE>>, shape=plain];
+"D3" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D3 STOCK / STOCK_AUDIT / CUSTODY_TRANSFER</TD></TR></TABLE>>, shape=plain];
+"DV" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">Views v_consumption_30d / v_waste_forecast</TD></TR></TABLE>>, shape=plain];
+"D5" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D5 DONATION_LISTING / EXPIRY_ALERT</TD></TR></TABLE>>, shape=plain];
+"D6" [label=<<TABLE BORDER="0" CELLBORDER="1" SIDES="TB" CELLPADDING="6"><TR><TD BGCOLOR="#f1f5f9">D6 scan_logs / prescriptions / organization_geo</TD></TR></TABLE>>, shape=plain];
+"U" -> "P71" [label="report id, values"]; "RC" -> "P71" [label="allowed reports for role"]; "P71" -> "P72";
+"P72" -> "U" [label="field errors"]; "P72" -> "P73" [label="MySQL report + org scope"]; "P72" -> "P74" [label="MongoDB report + org scope"];
+"D3" -> "P73"; "DV" -> "P73"; "D6" -> "P74"; "P73" -> "P75" [label="rows"]; "P74" -> "P75" [label="documents"]; "P75" -> "U" [label="report, CSV, printable PDF"];
+"U" -> "P76" [label="open forecast"]; "D3" -> "P76" [label="30-day daily net sales"]; "DV" -> "P76" [label="baseline rate"]; "P76" -> "U" [label="risk, unsold units, advice"];
+"U" -> "P77" [label="auto-list"]; "P76" -> "P77" [label="surplus (donatable, <=120 days)"]; "P77" -> "D5" [label="new listings"];
+}

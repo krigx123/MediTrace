@@ -98,9 +98,9 @@ def ch4_dfd(r, no=4):
         "and read from the blockchain.")
     r.figure(fig("dfd_level0.png"), "DFD Level 0 of MediTrace", width_cm=16.5)
     r.h2(f"{no}.2 DFD Level 1")
-    r.p("Level 1 decomposes the system into six processes: 1.0 registration and authentication, 2.0 medicine and batch "
+    r.p("Level 1 decomposes the system into seven processes: 1.0 registration and authentication, 2.0 medicine and batch "
         "registration, 3.0 custody transfer, 4.0 verification and counterfeit detection, 5.0 expiry monitoring and "
-        "redistribution, and 6.0 prescription OCR. It shows the data stores each process reads and writes (D1–D5 in "
+        "redistribution, 6.0 prescription OCR, and 7.0 reports and waste-risk forecast. It shows the data stores each process reads and writes (D1–D5 in "
         "MySQL, D6–D8 in MongoDB) and the two blockchain interactions: registering a batch and transferring custody.")
     r.figure(fig("dfd_level1.png"), "DFD Level 1 of MediTrace", width_cm=15.5, max_height_cm=19)
     r.h2(f"{no}.3 DFD Level 2")
@@ -112,6 +112,12 @@ def ch4_dfd(r, no=4):
         "custody transfer.")
     r.figure(fig("dfd_level2_verify.png"), "DFD Level 2: process 4.0, batch verification and counterfeit detection", width_cm=11, max_height_cm=17)
     r.figure(fig("dfd_level2_redistribution.png"), "DFD Level 2: process 5.0, expiry monitoring and redistribution", width_cm=12, max_height_cm=19)
+    r.p(f"Process 7.0 (Figure {r.fig_no + 1}) turns the stored data into reports and forecasts. A requested report is checked against "
+        "the whitelisted catalogue for the user's role, its parameters are validated and the organisation scope is added; it then runs "
+        "either as a parameterised SQL query (MySQL) or as an aggregation pipeline (MongoDB), and the result is returned as a table, "
+        "CSV or printable page. The forecast reads 30 days of daily net sales from STOCK_AUDIT and CUSTODY_TRANSFER, fits a trend, "
+        "projects it to each batch's expiry date and can write the donatable surplus back as DONATION_LISTING rows.")
+    r.figure(fig("dfd_level2_reports.png"), "DFD Level 2: process 7.0, report generation and waste-risk forecast", width_cm=16.5, max_height_cm=12)
     r.h2(f"{no}.4 System Architecture and Integration of SQL, NoSQL and Blockchain")
     r.p(f"MediTrace is a three-tier application (Figure {r.fig_no + 1}). The React single-page application talks to a Flask REST API "
         "over HTTPS/JSON. The service layer uses PyMySQL for MySQL, PyMongo for MongoDB and web3.py for the smart contract. "
@@ -245,6 +251,7 @@ def ch5_normalization(r, no=5, with_query_report=True):
             size=9.5, caption="Normal form compliance of every relation")
     if with_query_report:
         query_report(r, f"{no}.7")
+        report_module(r, f"{no}.8")
 
 
 def query_report(r, num):
@@ -260,6 +267,31 @@ def query_report(r, num):
                      ("Q8", "Execution of Q8: the audit trigger records a stock change"),
                      ("M4", "Execution of M4: nearest NGOs using $geoNear on the 2dsphere index")):
         r.figure(fig("component4", f"{qid}.png"), cap, width_cm=16.5, max_height_cm=10)
+
+
+def report_module(r, num):
+    import sys
+    sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__file__), "..", "..", "backend"))
+    from routes.reports import CATALOG
+    r.h2(f"{num} Report Generation from the Application")
+    r.p("The same queries are available to users inside MediTrace through the Reports page, so a report can be generated on demand "
+        f"rather than only in a database client. The catalogue below holds {sum(1 for x in CATALOG.values() if x['store'] == 'MySQL')} SQL "
+        f"and {sum(1 for x in CATALOG.values() if x['store'] == 'MongoDB')} MongoDB reports. A user picks a report, fills in its parameters "
+        "and gets the result table together with the exact SQL statement or aggregation pipeline that produced it, a CSV export and a "
+        "print layout that can be saved as PDF. Each report is restricted to the roles that need it, and every non-inspector is "
+        "automatically limited to the rows of their own organisation (the `%(scope)s` parameter).")
+    rows = [(x["title"], x["store"], ", ".join(p["label"] for p in x["params"]) or "—", x["description"]) for x in CATALOG.values()]
+    r.table(["Report", "Store", "Parameters", "What it shows"], rows, widths=[4.4, 1.9, 3.0, 7.3], size=8.5,
+            caption="Report catalogue available in the application")
+    r.p("Two views support the waste-risk reports and forecast: `v_consumption_30d` derives net units sold per stock line in the "
+        "last 30 days (stock decreases recorded by the audit trigger minus custody transfers out), and `v_waste_forecast` turns it "
+        "into projected sales and projected surplus at expiry. Both are derived on demand, so nothing that can be computed is stored, "
+        "and the normal forms of Section 5.2 are preserved.")
+    for shot, cap in (("report-sql.png", "Generated MySQL report (stock expiring within N days) with the SQL that produced it"),
+                      ("report-mongo.png", "Generated MongoDB report ($geoNear) with its aggregation pipeline"),
+                      ("report-window.png", "Generated report using a window function (top pharmacy per medicine)"),
+                      ("report-print.png", "Printable / PDF layout of a generated report")):
+        r.figure(fig("screens", shot), cap, width_cm=15.5, max_height_cm=10.5)
 
 
 def ch6_forms(r, no=6):
@@ -292,6 +324,14 @@ def ch6_forms(r, no=6):
         ("Privacy of prescriptions", "Prescription images (GridFS) and OCR text are encrypted with AES-256-GCM before they reach "
          "MongoDB, and only the uploader or an inspector can read them. Nothing from a prescription and no patient data is "
          "ever written to the blockchain, in line with the DPDP Act 2023."),
+        ("Session protection", "Signing up shows a live password-strength meter, and the server rejects passwords shorter than 8 "
+         "characters or without both letters and digits. A signed-in session ends automatically after 15 minutes without keyboard or "
+         "mouse activity (with a one-minute warning), and every token expires after 8 hours, so an unattended pharmacy terminal "
+         "cannot be misused."),
+        ("Safe report generation", "Users can never type SQL. Reports run only from a fixed catalogue; each entry lists the roles "
+         "allowed to run it, its parameters are type- and range-checked and bound as query parameters, and the caller's "
+         "organisation is added as a scope so that one pharmacy cannot read another's data. MongoDB reports are built as "
+         "pipelines in code, never from text."),
         ("Reliability", "Multi-step operations are atomic: if the blockchain transaction fails, the MySQL transaction is rolled "
          "back. A health endpoint and the status bar in the UI show whether MySQL, MongoDB and the blockchain are reachable.")):
         r.h3(title)
@@ -314,8 +354,11 @@ def ch6_forms(r, no=6):
         ("Match / auto-match", "listing, request, quantity", "same medicine; both open; rules re-checked in sp_match_redistribution; quantity ≤ remaining offered and needed"),
         ("Verify batch", "code (typed or QR)", "MEDITRACE: prefix or URL stripped; normalised to upper case; max 80 chars"),
         ("Prescription upload", "image", "PNG/JPEG/WEBP only, ≤ 5 MB, verified to be a real image; OCR matches need user confirmation"),
+        ("Report parameters", "batch no., days, minimum units, km, type", "only reports allowed for the role; integers within each report's min-max range; choices from a fixed list; text trimmed and limited to 60 chars; bound as parameters; org scope added by the server"),
     ], widths=[3.3, 4.3, 9.0], size=8.5, caption="Forms and their validation rules")
     for shot, cap in (("form-register-validation.png", "Registration form showing client-side validation messages"),
+                      ("form-password-meter.png", "Password-strength meter on the registration form"),
+                      ("report-validation.png", "Report parameter outside its allowed range is rejected"),
                       ("form-login-error.png", "Login with a wrong password"),
                       ("form-batch-validation.png", "Batch form rejecting an expiry date before the manufacturing date and a zero quantity"),
                       ("form-batch-duplicate.png", "Duplicate batch number rejected by the server"),
@@ -338,7 +381,9 @@ def ch7_conclusion(r, no=7):
         "The working prototype covers the full workflow: organisations are verified, batches are registered on-chain with QR "
         "codes, custody is transferred and audited, packs are verified as genuine, tampered, duplicate or unknown, "
         "near-expiry stock is flagged automatically, and safe stock is matched to the nearest NGO and shipped with an "
-        "on-chain record. Prescription OCR helps users find stock nearby. The test queries ran on the live databases and "
+        "on-chain record. A waste-risk forecast learns each pharmacy's sales trend from the audit trail and flags stock that will "
+        "expire unsold early enough to donate it, and a reports module generates 18 parameterised SQL and MongoDB reports with "
+        "CSV and PDF output. Prescription OCR helps users find stock nearby. The test queries ran on the live databases and "
         "returned the expected results, including the cases where rules correctly reject invalid operations.",
         "From a database-design point of view the project exercised the whole lifecycle: requirements, ER modelling, "
         "mapping, functional-dependency analysis up to BCNF, physical design with indexes and constraints, procedural SQL, "

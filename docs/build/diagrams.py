@@ -216,7 +216,7 @@ def dfd1():
     d = [f'digraph D1 {{ rankdir=TB; nodesep=0.35; ranksep=0.9; {FONT}; node[{FONT}]; edge[{FONT}, fontsize=9, color="#334155"];',
          ext("ORG", "Organisation users\\n(Mfr / Dist / Pharmacy / NGO)"), ext("INS", "Inspector"), ext("PUB", "Patient / Public"), ext("BC", "Blockchain"),
          proc("P1", "1.0\\nRegister &\\nAuthenticate"), proc("P2", "2.0\\nRegister\\nMedicine & Batch"), proc("P3", "3.0\\nTransfer\\nCustody"),
-         proc("P4", "4.0\\nVerify Batch &\\nDetect Counterfeit"), proc("P5", "5.0\\nMonitor Expiry &\\nRedistribute"), proc("P6", "6.0\\nPrescription\\nOCR"),
+         proc("P4", "4.0\\nVerify Batch &\\nDetect Counterfeit"), proc("P5", "5.0\\nMonitor Expiry &\\nRedistribute"), proc("P6", "6.0\\nPrescription\\nOCR"), proc("P7", "7.0\\nReports &\\nForecast"),
          store("D1", "D1 ORGANIZATIONS / USER_ACCOUNT"), store("D2", "D2 MEDICINE / SCHEDULE_RULE / BATCH"), store("D3", "D3 STOCK / CUSTODY_TRANSFER / STOCK_AUDIT"),
          store("D4", "D4 COUNTERFEIT_ALERT"), store("D5", "D5 EXPIRY_ALERT / DONATION_* / REDISTRIBUTION"),
          store("D6", "D6 Mongo scan_logs"), store("D7", "D7 Mongo organization_geo"), store("D8", "D8 Mongo prescriptions + GridFS"),
@@ -226,6 +226,8 @@ def dfd1():
          '"PUB" -> "P4" [label="QR / code"]; "ORG" -> "P4"; "D2" -> "P4" [label="record"]; "BC" -> "P4" [label="on-chain hash"]; "P4" -> "D6" [label="scan log"]; "P4" -> "D4" [label="alert"]; "P4" -> "PUB" [label="verdict"]; "D4" -> "INS";',
          '"D3" -> "P5" [label="stock, expiry"]; "ORG" -> "P5" [label="listings, requests"]; "D7" -> "P5" [label="distances"]; "P5" -> "D5"; "P5" -> "P3" [label="ship donation"];',
          '"ORG" -> "P6" [label="prescription image"]; "D2" -> "P6" [label="catalogue"]; "P6" -> "D8" [label="encrypted image + text"]; "D3" -> "P6" [label="nearby stock"]; "P6" -> "ORG" [label="matches"];',
+         '"D3" -> "P7" [label="stock, audit trail"]; "D5" -> "P7" [label="alerts, donations"]; "D6" -> "P7" [label="scan stats"]; "D7" -> "P7" [label="geo"];',
+         '"ORG" -> "P7" [label="report + parameters"]; "P7" -> "ORG" [label="table, CSV, PDF, forecast"]; "P7" -> "D5" [label="auto-listed surplus"];',
          "}"]
     render("dfd_level1", "\n".join(d))
 
@@ -258,6 +260,23 @@ def dfd2_redistribute():
     render("dfd_level2_redistribution", "\n".join(d))
 
 
+def dfd2_reports():
+    d = [f'digraph D2c {{ rankdir=TB; nodesep=0.45; {FONT}; node[{FONT}]; edge[{FONT}, fontsize=9, color="#334155"];',
+         ext("U", "Organisation user /\\nInspector"),
+         proc("P71", "7.1\\nChoose report\\n& parameters"), proc("P72", "7.2\\nValidate,\\nauthorise & scope"),
+         proc("P73", "7.3\\nRun SQL query\\n(bound params)"), proc("P74", "7.4\\nRun MongoDB\\naggregation"),
+         proc("P75", "7.5\\nFormat & export\\n(table/CSV/PDF)"), proc("P76", "7.6\\nFit sales trend\\n& project to expiry"),
+         proc("P77", "7.7\\nAuto-list\\nforecast surplus"),
+         store("RC", "Report catalogue (whitelist)"), store("D3", "D3 STOCK / STOCK_AUDIT / CUSTODY_TRANSFER"), store("DV", "Views v_consumption_30d / v_waste_forecast"),
+         store("D5", "D5 DONATION_LISTING / EXPIRY_ALERT"), store("D6", "D6 scan_logs / prescriptions / organization_geo"),
+         '"U" -> "P71" [label="report id, values"]; "RC" -> "P71" [label="allowed reports for role"]; "P71" -> "P72";',
+         '"P72" -> "U" [label="field errors"]; "P72" -> "P73" [label="MySQL report + org scope"]; "P72" -> "P74" [label="MongoDB report + org scope"];',
+         '"D3" -> "P73"; "DV" -> "P73"; "D6" -> "P74"; "P73" -> "P75" [label="rows"]; "P74" -> "P75" [label="documents"]; "P75" -> "U" [label="report, CSV, printable PDF"];',
+         '"U" -> "P76" [label="open forecast"]; "D3" -> "P76" [label="30-day daily net sales"]; "DV" -> "P76" [label="baseline rate"]; "P76" -> "U" [label="risk, unsold units, advice"];',
+         '"U" -> "P77" [label="auto-list"]; "P76" -> "P77" [label="surplus (donatable, <=120 days)"]; "P77" -> "D5" [label="new listings"];', "}"]
+    render("dfd_level2_reports", "\n".join(d))
+
+
 def architecture():
     d = [f'digraph A {{ rankdir=LR; compound=true; nodesep=0.4; {FONT}; node[{FONT}, shape=box, style="rounded,filled", fillcolor="#f1f5f9"]; edge[{FONT}, fontsize=9];',
          'subgraph cluster_c { label="Client (browser)"; style=rounded; color="#94a3b8"; UI [label="React + Vite SPA\\nChart.js · Leaflet · html5-qrcode"]; }',
@@ -268,5 +287,5 @@ def architecture():
 
 
 if __name__ == "__main__":
-    er(); relational(); dfd0(); dfd1(); dfd2_verify(); dfd2_redistribute(); architecture()
+    er(); relational(); dfd0(); dfd1(); dfd2_verify(); dfd2_redistribute(); dfd2_reports(); architecture()
     print("figures written to", os.path.abspath(FIG))

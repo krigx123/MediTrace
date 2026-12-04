@@ -179,11 +179,19 @@ def build_c7():
     def progress(r, no):
         r.chapter(no, "Implementation Status and Next Steps")
         r.p("By the midterm the complete database layer and a working prototype are in place:", indent=False)
-        r.bullets(["MySQL schema (13 tables, 3 views, 5 triggers, 3 procedures, 1 event, 6 roles) in database/mysql.",
+        r.bullets(["MySQL schema (13 tables, 5 views, 7 triggers, 3 procedures, 1 event, 6 roles) in database/mysql.",
                    "MongoDB collections with $jsonSchema validators, GridFS and 2dsphere / compound indexes.",
                    "MediTraceRegistry smart contract deployed on a local Hardhat node and integrated through web3.py.",
-                   "Flask API and React UI for all five roles; seed data created through the API; all test queries executed."])
-        r.p("Remaining for the final evaluation: forms and security hardening review, demonstration polish, and the final report.", indent=False)
+                   "Flask API and React UI for all five roles; seed data created through the API, including 44 days of replayed dispensing history.",
+                   "Report generation inside the application: 13 SQL and 5 MongoDB reports with parameters, CSV export and print/PDF (Section 5.8).",
+                   "Waste-risk forecast from dispensing history, and 24 automated end-to-end tests that all pass."])
+        r.table(["Rubric criterion (Component 7)", "Marks", "Where it is addressed in this report"], [
+            ("Objective and scope", "5", "Chapter 1: Sections 1.1 Objective and 1.2 Scope"),
+            ("Software requirement specification", "5", "Chapter 2: software, hardware, functional (2.3.1–2.3.7) and non-functional requirements"),
+            ("ER diagram, relational schema, normalization, report for the queries", "5", "Chapter 3 (ER diagram, mapping); Chapter 5 (schema, UNF→BCNF with Figures, query report 5.7, report generation 5.8)"),
+            ("Detailed design with data flow diagrams", "5", "Chapter 4: DFD Level 0, Level 1, three Level-2 DFDs, architecture and cross-store integration"),
+        ], widths=[6.0, 1.4, 9.2], size=9.5, caption="Component 7 rubric coverage")
+        r.p("Remaining for the final evaluation: forms and security review, demonstration rehearsal, and the final report.", indent=False)
     build_full("Component_7_Midterm_Report", "Midterm Report", MIDTERM_CHAPTERS, extra=progress, component="Component 7: Midterm Report Evaluation")
     print("    (rubric: objectives & scope → Ch 1, SRS → Ch 2, ER/schema/normalization + query report → Ch 3 & 5, detailed design with DFD → Ch 4)")
 
@@ -207,6 +215,8 @@ def build_c8():
         ("Blockchain", "Solidity 0.8.24, Hardhat, web3.py", "tamper-evident batch fingerprints and custody events"),
         ("Crypto", "SHA-256, AES-256-GCM (cryptography), keccak256", "fingerprints, encryption at rest, on-chain keys"),
         ("OCR", "Tesseract 5, rapidfuzz", "prescription text extraction and fuzzy matching"),
+        ("Analytics", "NumPy (least-squares trend), SQL views", "waste-risk forecast from the audit trail"),
+        ("Reports", "Parameterised report catalogue, CSV, print CSS", "safe on-demand SQL and MongoDB reports"),
         ("DevOps", "Docker Compose, Playwright", "one-command deployment, automated UI checks and screenshots"),
     ], widths=[2.6, 6.0, 8.0], size=9)
     r.headings.append((0, "", ""))
@@ -218,6 +228,8 @@ def build_c8():
         ("How is SQL injection prevented?", "Every statement is parameterised (cursor.execute(sql, params)), so input is always sent as data and never parsed as SQL."),
         ("How does the system detect that someone edited a batch in MySQL?", "The SHA-256 of (batch_no, medicine_id, mfg_date, expiry_date, quantity) is stored on-chain at registration. On every scan it is recomputed from MySQL; any edit changes the hash, so the scan reports TAMPERED and raises an alert."),
         ("Why bcrypt and not SHA-256 for passwords?", "bcrypt is deliberately slow and salted per user, which makes brute-force and rainbow-table attacks impractical; SHA-256 is fast and is meant for integrity fingerprints."),
+        ("Users can generate reports. Could someone use that to run their own SQL?", "No. Only reports from a fixed catalogue can run; the user supplies values, not SQL. Each value is type- and range-checked and passed as a bound parameter, the report must be allowed for the user's role, and the server adds the user's organisation as a scope."),
+        ("Why sign users out after 15 minutes of inactivity?", "Pharmacy and clinic terminals are shared; an unattended signed-in screen would let anyone transfer or dispense stock. The token also expires after 8 hours regardless."),
         ("What stops one pharmacy from moving another's stock?", "The API filters by the caller's org_id from the JWT; the stored procedure locks and checks the sender's own STOCK row; and the contract requires the transaction to be signed by the holder's wallet."),
     ])
     save_component(r, "Component_8_Forms_Security_Validation")
@@ -238,8 +250,10 @@ def demo_script(r, no):
         ("7", "hope", "Redistribution → Find donors → Accept", "$geoNear ranking, sp_match_redistribution rules"),
         ("8", "careplus / hope", "Ship, then Confirm receipt", "Donation is an on-chain transfer; listing and request close"),
         ("9", "seva", "Prescription OCR", "Tesseract + fuzzy match, nearby stock, AES-encrypted storage"),
+        ("9a", "wellcare", "Waste forecast → Auto-list surplus", "Sales trend from the audit trail projected to expiry; surplus listed for donation in one click"),
+        ("9b", "wellcare / inspector", "Reports → run 2–3 reports (SQL and MongoDB), Show SQL, Export CSV, Print", "Generating reports for the queries from inside the application"),
         ("10", "inspector", "Organisations, Counterfeit alerts, Batches → Recall, Audit log", "Regulator view, GRANT-based roles, append-only audit"),
-        ("11", "MySQL Workbench / Compass", "Run queries/component4 files", "SQL + NoSQL report"),
+        ("11", "MySQL Workbench / Compass", "Run queries/component4 files", "Same SQL + NoSQL queries in the database tools"),
     ], widths=[0.8, 2.6, 6.2, 7.0], size=9)
 
 
@@ -256,8 +270,8 @@ def build_c10():
     r = component_doc("Component 10: Innovative Experiment", "Societal concern, recent trends and automation in MediTrace")
     rubric_table(r, [
         ("Societal concern", "4", "Section 1: counterfeit medicines and medicine waste; measurable outcomes in the prototype"),
-        ("Recent trends used", "3", "Section 2: blockchain (Ethereum smart contract), AI/NLP (OCR + fuzzy matching), geo-spatial NoSQL"),
-        ("Automation techniques used", "2", "Section 3: MySQL EVENT, triggers, stored procedures, auto-matching, automated tests and deployment"),
+        ("Recent trends used", "3", "Section 2: blockchain (Ethereum smart contract), AI (OCR + fuzzy text matching), predictive analytics (sales-trend forecast), geo-spatial NoSQL"),
+        ("Automation techniques used", "2", "Section 3: MySQL EVENT, triggers, stored procedures, forecast-driven auto-listing, auto-matching, automated tests and deployment"),
         ("Presentation and reporting", "1", "Section 4 and the demonstration script"),
     ])
     r.h2("1. Societal concern addressed")
@@ -269,6 +283,10 @@ def build_c10():
         "near-expiry stock automatically and moves it to NGOs and charitable clinics that need it. In the seeded demo network, "
         "1,600 units of paracetamol, cetirizine and metformin were matched to three NGOs within 3.5–19 km instead of being "
         "discarded.", indent=False)
+    r.p("**Acting before alerts are too late.** Expiry alerts at 30 days often leave too little time to donate. The waste-risk forecast "
+        "looks at how fast each pharmacy actually sells each batch and flags, months in advance, the units that will still be on the shelf "
+        "on the expiry date; in the demo network it identifies 3,259 such units across 9 stock lines and recommends listing the donatable "
+        "part now.", indent=False)
     r.p("**Safe donation.** Informal donation can be dangerous. The rules are data in SCHEDULE_RULE and are enforced by the database: "
         "prescription-only and habit-forming drugs (Schedules H, H1 and X) and stock with less than the minimum shelf life can "
         "never be listed or matched. The demo shows an antibiotic (H1) and an 18-day-old cetirizine batch being refused.", indent=False)
@@ -277,34 +295,91 @@ def build_c10():
     r.table(["Trend", "How MediTrace uses it", "Where"], [
         ("Blockchain / smart contracts", "Solidity contract MediTraceRegistry stores keccak256(batch_no) → SHA-256 fingerprint, rejects duplicates, tracks holdings per wallet and emits CustodyTransferred events; transactions signed with web3.py", "blockchain/contracts, backend/chain.py, Verify and Batch pages"),
         ("AI: OCR + NLP-style fuzzy matching", "Tesseract OCR reads prescriptions; rapidfuzz partial-ratio matching maps noisy text to catalogue medicines with a confidence score; low-confidence results need confirmation", "backend/routes/prescriptions.py, Prescription OCR page"),
+        ("Predictive analytics (ML-style regression)", "Least-squares linear trend fitted to 30 days of each line's net sales (from the audit trail), projected day by day to expiry; risk classes HIGH / MEDIUM / LOW and recommendations", "backend/routes/forecast.py, Waste forecast page, dashboard"),
         ("Geo-spatial NoSQL", "GeoJSON points with a 2dsphere index; $geoNear ranks donors and pharmacies by real distance", "services.rank_orgs_by_distance, Redistribution page, map"),
         ("Polyglot persistence", "MySQL for transactions, MongoDB for logs, images and geo data, blockchain for proof, linked by batch_no, hash and tx_hash", "Chapter 4 of the report"),
         ("QR / mobile-first verification", "QR code per batch; camera scanning in the browser", "Batches and Verify pages"),
     ], widths=[3.4, 9.0, 4.2], size=9)
     r.figure(fig("screens", "verify-tampered.png"), "Blockchain-backed tamper detection", width_cm=15.5, max_height_cm=9.5)
     r.figure(fig("screens", "ocr-result.png"), "AI-assisted prescription reading with nearby stock", width_cm=14, max_height_cm=11)
+    r.figure(fig("screens", "forecast.png"), "Predictive waste-risk forecast from each pharmacy's sales trend", width_cm=15, max_height_cm=11)
     r.h2("3. Automation techniques")
     r.table(["Technique", "What it automates"], [
         ("MySQL EVENT ev_daily_expiry_scan", "Runs sp_generate_expiry_alerts() every night: inserts 90/60/30-day alerts and closes alerts for empty or expired stock, with no human action"),
         ("Triggers", "trg_stock_audit_ins/upd write the audit trail on every stock change; trg_batch_immutable blocks edits to fingerprints; audit table protected against UPDATE/DELETE"),
         ("Stored procedures", "sp_transfer_custody (atomic, locked, validated transfer); sp_match_redistribution (safety-checked matching that updates listing and request status)"),
+        ("Forecast-driven auto-listing", "One click lists the forecast surplus of every donatable, high/medium-risk line within 120 days of expiry, after the same rule checks as a manual listing"),
         ("Auto-match", "One click (NGO or inspector) matches every open request with the nearest safe listings, greedily by distance and then by soonest expiry"),
         ("Automatic counterfeit alerts", "Every non-genuine scan inserts a COUNTERFEIT_ALERT and a MongoDB scan log"),
         ("Pipeline automation", "manage.py reset builds schema, validators, deploys the contract and seeds data through the API; run_component4.py re-runs and records all test queries; Playwright scripts capture UI screenshots; Docker Compose starts all services"),
     ], widths=[4.6, 12.0], size=9)
     r.h2("4. Results")
     r.table(["Measure (seeded demo network)", "Value"], [
-        ("Batches registered on-chain / custody transfers on-chain", "11 / 23 (+2 donation shipments)"),
+        ("Batches registered on-chain / custody transfers on-chain", "11 / 23 (+ donation shipments)"),
+        ("Dispensing history replayed and audited", "44 days, 3,555 units, every change written to STOCK_AUDIT by triggers"),
         ("Scans classified", "GENUINE, TAMPERED, DUPLICATE and UNKNOWN all detected correctly"),
         ("Verification time (local)", "well under 1 s per scan (target 3 s)"),
-        ("Near-expiry alerts generated by the event", "42 open stock-level alerts (30/60/90 days)"),
-        ("Units redirected to NGOs by matching", "1,600 units over 7 matches (3.5–18.9 km)"),
+        ("Near-expiry alerts generated by the event", "38 open stock-level alerts (3 at 30 days, 14 at 60, 21 at 90)"),
+        ("Units forecast to expire unsold (network)", "3,259 units in 9 high/medium-risk lines (15 lines forecast)"),
+        ("Units redirected to NGOs by matching", "1,600 units over 7 matches to 3 NGOs (3.5–18.9 km)"),
+        ("Reports available in the application", "18 (13 SQL, 5 MongoDB), all with CSV and PDF output"),
         ("Unsafe donations blocked", "Schedule H1 antibiotic and an 18-day batch rejected by the rules"),
     ], widths=[9, 7.6], size=9.5)
     save_component(r, "Component_10_Innovative_Experiment")
 
 
-TARGETS = {"c4": build_c4, "c6": build_c6, "c7": build_c7, "c8": build_c8, "c9": build_c9, "c10": build_c10, "final": build_final}
+def build_guide():
+    r = component_doc("Evaluation Guide: Components 7 to 11", "Every rubric row of Components 7–11 mapped to the evidence in the reports and to a live demonstration step")
+    r.p("Use this guide during evaluation: for each rubric row it names the report section that answers it, what to show in the running "
+        "application (log-ins use password Meditrace@123), and the viva points to make. Start the system with run.bat / start.bat "
+        "(Windows) or docker compose up.", indent=False)
+    sections = [
+        ("Component 7: Midterm Report Evaluation (20 marks)", "Component_7_Midterm_Report", [
+            ("Objective and scope (5)", "Ch 1.1 (7 objectives), Ch 1.2 scope and exclusions", "Dashboard of any role: the objectives are visible as working features"),
+            ("Software requirement specification (5)", "Ch 2: 2.1 software, 2.2 hardware, 2.3.1–2.3.7 functional, 2.4 non-functional", "Point to validation and role checks as each requirement is shown"),
+            ("ER diagram, relational schema and normalization; report for the queries (5)", "Ch 3 ER diagram (Chen, legend, MongoDB collections), mapping table, Ch 5 schema, Figures 0–3 (UNF→3NF), 5.7 query report, 5.8 report generation", "Reports page: run a SQL and a MongoDB report"),
+            ("Detailed design with data flow diagrams (5)", "Ch 4: DFD Level 0, Level 1 (7 processes), Level 2 for verification, redistribution and reports/forecast; architecture; cross-store linkage", "Walk one flow end to end: verify SP-PCM-2603 → alert"),
+        ]),
+        ("Component 8: Design of Forms, Security and Validation (10 marks)", "Component_8_Forms_Security_Validation", [
+            ("Use of modern engineering tools (2)", "C8 Section 1 tools table; Section 3 GRANT script", "Show health bar (MySQL, MongoDB, blockchain), Docker / run.bat start"),
+            ("Front-end design (2)", "C8 Section 2.2 forms table and screenshots", "Register (password meter, field errors), batch form (date rules), transfer (over-quantity), report parameter range error"),
+            ("File maintenance and updating (2)", "All component files in docs/ as DOCX + PDF; source on GitHub", "—"),
+            ("Viva: concepts (2), mapping (1), communication (1)", "C8 viva section", "SQL injection, bcrypt vs SHA-256, tamper detection, report whitelist, idle sign-out"),
+        ]),
+        ("Component 9: Demo and Draft Report (30 marks)", "Component_9_Draft_Report", [
+            ("Demonstration (5)", "Draft report, final chapter: 10-minute demonstration script", "Follow the script"),
+            ("Objective and scope (5)", "Ch 1", "—"),
+            ("Software requirement specification (5)", "Ch 2", "—"),
+            ("ER diagram and schema (5)", "Ch 3 and Figure 3 (3NF schema with FK arrows)", "—"),
+            ("Relational schema and normalization: generating report for the queries (5)", "Ch 5.2–5.6 normalization, 5.7 query report, 5.8 report generation module", "Reports page: run, show SQL / pipeline, Export CSV, Print"),
+            ("Detailed design and integration of SQL and NoSQL (5)", "Ch 4.1–4.4: DFDs, architecture, cross-store linkage table", "Verify a batch: MySQL record + chain hash + MongoDB scan log; redistribution uses MySQL rules + MongoDB $geoNear"),
+        ]),
+        ("Component 10: Innovative Experiment (10 marks)", "Component_10_Innovative_Experiment", [
+            ("Societal concern (4)", "C10 Section 1: counterfeit medicines, medicine waste, safe donation, privacy", "Tampered / duplicate scans; donation rules blocking H1 and short-dated stock"),
+            ("Recent trends used (3)", "C10 Section 2: blockchain, OCR + fuzzy matching (AI), sales-trend forecast (predictive analytics), geo-spatial NoSQL", "Batch detail on-chain events; prescription OCR; Waste forecast page"),
+            ("Automation techniques used (2)", "C10 Section 3: EVENT, triggers, procedures, auto-listing, auto-matching, automated tests", "Run expiry scan; Auto-list surplus; Auto-match"),
+            ("Presentation and reporting (1)", "C10 Section 4 results table; Reports page", "Export a report as CSV / PDF"),
+        ]),
+        ("Component 11: Demo and Final Report (10 marks)", "Component_11_Final_Report", [
+            ("Demonstration (5)", "Final report appendix (snapshots of every page)", "Full demo as in the C9 script"),
+            ("Formatting of hardcopy of report (5)", "Final report follows the prescribed RVCE format: cover, certificate, acknowledgement, abstract, TOC, list of figures, Chapters 1–7, references, appendix; running header, page border, footer with page numbers", "Print Component_11_Final_Report.pdf (A4)"),
+        ]),
+    ]
+    for title, doc, rows in sections:
+        r.h2(title)
+        r.p(f"Document: **{doc}.pdf / .docx**", indent=False)
+        r.table(["Rubric row (marks)", "Evidence in the report", "Show in the demo"], rows, widths=[4.4, 6.8, 5.4], size=9, header_fill="E2EFDA")
+    viva(r, [
+        ("Why three data stores instead of one?", "MySQL enforces transactional integrity (constraints, triggers, procedures); MongoDB suits append-only scan logs, encrypted images and geo queries; the blockchain gives a record no administrator can silently edit. batch_no, batch_hash and tx_hash link them."),
+        ("How does the forecast work, and is it machine learning?", "It is a least-squares linear regression on 30 days of each line's daily net sales (from the audit trail), projected to the expiry date; lines with too little history use the 30-day average. It is a simple predictive model, chosen because it is explainable and needs no training data beyond the line itself."),
+        ("How are reports generated safely?", "From a whitelisted catalogue: role check, typed and bounded parameters, bound query parameters, server-added organisation scope; MongoDB reports are pipelines built in code."),
+        ("What happens if the blockchain node is down?", "Writes that need the chain fail cleanly and the MySQL transaction rolls back; verification returns 'unavailable'; the health bar turns red. Reports and read-only pages still work."),
+        ("How is the 3NF claim proved?", "The FD table in Chapter 5: every determinant is a primary key or a UNIQUE column, and the DDL declares those keys, so the DBMS itself enforces them."),
+    ])
+    save_component(r, "Evaluation_Guide_Components_7_to_11")
+
+
+TARGETS = {"c4": build_c4, "c6": build_c6, "c7": build_c7, "c8": build_c8, "c9": build_c9, "c10": build_c10, "final": build_final, "guide": build_guide}
 
 if __name__ == "__main__":
     sel = sys.argv[1:] or list(TARGETS)

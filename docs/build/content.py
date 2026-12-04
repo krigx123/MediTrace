@@ -39,6 +39,8 @@ OBJECTIVES = [
     "nearest verified NGO or clinic, while enforcing donation-safety rules (drug schedule and minimum shelf life).",
     "To use a document database (MongoDB) for scan logs, prescription images/OCR and geo-spatial queries alongside the "
     "relational core, and to demonstrate a clean integration of SQL, NoSQL and blockchain data.",
+    "To generate on-demand reports from both the SQL and the NoSQL store (with parameters, CSV export and print), and to "
+    "forecast which stock will expire unsold from each pharmacy's own dispensing history so that it can be redistributed early.",
     "To provide a secure, role-based web interface (manufacturer, distributor, pharmacy, NGO/clinic, inspector) with "
     "validated forms, dashboards and reports.",
 ]
@@ -61,7 +63,7 @@ SOFTWARE_REQ = {
                     "MetaMask wallet extension (optional, for organisations that wish to sign with their own wallet)."],
     "Server-Side / Development": ["Relational database: MySQL 8.0 (InnoDB, event scheduler enabled).",
                                   "NoSQL database: MongoDB 7.0 with GridFS.",
-                                  "Backend: Python 3.11+ with Flask 3, PyMySQL, PyMongo, web3.py, bcrypt, PyJWT, cryptography (AES-GCM).",
+                                  "Backend: Python 3.11+ with Flask 3, PyMySQL, PyMongo, web3.py, bcrypt, PyJWT, cryptography (AES-GCM) and NumPy (forecast).",
                                   "Blockchain: Solidity 0.8.24 smart contract compiled and run with Hardhat (local Ethereum, chain id 31337).",
                                   "OCR: Tesseract 5 with pytesseract and rapidfuzz for fuzzy medicine-name matching.",
                                   "Frontend: React 18 with Vite, React Router, Chart.js, Leaflet (OpenStreetMap) and html5-qrcode.",
@@ -96,13 +98,18 @@ FUNCTIONAL = [
         "Pharmacies and distributors list near-expiry stock for donation; NGOs and clinics raise requests for medicines.",
         "Candidates are ranked by distance with a MongoDB $geoNear query; sp_match_redistribution blocks restricted schedules (H, H1, X) and stock below the minimum shelf life. Auto-matching matches all open requests greedily.",
         "The donor ships the matched quantity as an on-chain custody transfer; the NGO confirms receipt, which closes the listing and request."]),
+    ("Reports and Waste-Risk Forecast", [
+        "Users choose a report from a catalogue of 13 SQL and 5 MongoDB reports, enter its parameters (for example a batch number or a number of days) and view the result as a table, the exact SQL or aggregation pipeline that produced it, a CSV download or a printable / PDF page.",
+        "Reports are scoped automatically: organisations see only their own data, inspectors see the whole network; parameters are type-checked and bound, never concatenated.",
+        "For every pharmacy or clinic stock line the system fits a linear trend to the last 30 days of net sales (audited stock decreases minus transfers out) and projects it to the expiry date, giving the units expected to expire unsold, a risk level and a recommendation.",
+        "Pharmacies can auto-list the forecast surplus of donatable stock (within 120 days of expiry) for donation in one step; every listing still passes the normal donation rules."]),
     ("Prescription OCR and Dashboards", [
         "Users upload a prescription image; Tesseract extracts the text and rapidfuzz matches medicine names with a confidence score for user confirmation; nearby pharmacies with stock are suggested.",
         "Role-specific dashboards show stock, near-expiry units, scan results, counterfeit alerts, redistribution status and transfers; a map shows the verified network."]),
 ]
 
 NON_FUNCTIONAL = [
-    ("Security", "Passwords hashed with bcrypt (cost 12); JWT authentication; role- and organisation-based authorisation on every API; parameterised SQL only; MySQL GRANT/REVOKE roles; append-only audit trail; AES-256-GCM encryption of prescription images and OCR text; security headers; no patient data on-chain."),
+    ("Security", "Passwords hashed with bcrypt (cost 12) with a live strength meter at sign-up; JWT authentication and automatic sign-out after 15 minutes of inactivity; reports run only from a fixed catalogue with bound parameters; role- and organisation-based authorisation on every API; parameterised SQL only; MySQL GRANT/REVOKE roles; append-only audit trail; AES-256-GCM encryption of prescription images and OCR text; security headers; no patient data on-chain."),
     ("Data integrity", "Schema in BCNF; PRIMARY/FOREIGN/UNIQUE/CHECK constraints; immutable batch fingerprint enforced by trigger; cross-store consistency through batch_no, batch_hash and tx_hash."),
     ("Performance", "Batch verification completes in under 3 seconds; indexes on expiry_date, (batch_id, transfer_time), raised_at and MongoDB (batch_no, scanned_at) and 2dsphere indexes."),
     ("Reliability", "Every multi-step operation runs in a MySQL transaction that is rolled back if the blockchain transaction fails; clear error messages when a store is unreachable; /api/health reports the status of all three stores."),
@@ -232,7 +239,13 @@ SCREENS = [
     ("ngo-candidates.png", "NGO view: safe donors ranked by distance ($geoNear)"),
     ("ngo-donations.png", "NGO view: requests and redistribution status"),
     ("ocr-result.png", "Prescription OCR with matched medicines and nearby stock"),
+    ("pharmacy-dashboard-forecast.png", "Pharmacy dashboard with the waste-risk forecast card"),
+    ("forecast.png", "Waste-risk forecast: projected sales vs. units expected to expire unsold, with 30-day sales sparklines"),
+    ("report-sql.png", "Reports: a parameterised MySQL report with its SQL shown"),
+    ("report-mongo.png", "Reports: a MongoDB $geoNear report with its aggregation pipeline"),
+    ("report-print.png", "Reports: printable / PDF layout of a generated report"),
     ("inspector-dashboard.png", "Inspector (regulator) network-wide dashboard"),
+    ("inspector-forecast.png", "Inspector: network-wide waste-risk forecast"),
     ("inspector-orgs.png", "Inspector: organisation licence verification"),
     ("inspector-counterfeit.png", "Inspector: counterfeit alerts and suspicious scans from MongoDB"),
     ("inspector-donations.png", "Inspector: network-wide redistribution and auto-match"),

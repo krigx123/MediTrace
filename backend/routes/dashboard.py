@@ -60,7 +60,7 @@ def dashboard():
                   (inspector, u["org_id"] or 0))
     transfers_30d = query(f"""SELECT DATE(t.transfer_time) AS day, COUNT(*) AS transfers, SUM(t.quantity) AS units
                               FROM CUSTODY_TRANSFER t
-                              WHERE t.transfer_time >= CURDATE() - INTERVAL 30 DAY
+                              WHERE t.transfer_time >= CURDATE() - INTERVAL 90 DAY
                               {'' if inspector else 'AND %s IN (t.from_org_id, t.to_org_id)'}
                               GROUP BY DATE(t.transfer_time) ORDER BY day""", () if inspector else (u["org_id"],))
     scans = list(mongo().scan_logs.aggregate([
