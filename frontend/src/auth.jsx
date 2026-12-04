@@ -11,13 +11,35 @@ export function AuthProvider({ children }) {
     try { setUser(await api("/auth/me")); } catch { setToken(null); setUser(null); } finally { setReady(true); }
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
+
+  // Security: sign out automatically after 15 minutes without keyboard / mouse activity.
+  const [idleWarning, setIdleWarning] = useState(false);
+  useEffect(() => {
+    if (!user) return undefined;
+    const LIMIT = 15 * 60 * 1000, WARN = 60 * 1000;
+    let last = Date.now();
+    const touch = () => { last = Date.now(); setIdleWarning(false); };
+    const events = ["mousemove", "keydown", "click", "scroll", "touchstart"];
+    events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
+    const timer = setInterval(() => {
+      const idle = Date.now() - last;
+      if (idle >= LIMIT) { setToken(null); setUser(null); setIdleWarning(false); }
+      else if (idle >= LIMIT - WARN) setIdleWarning(true);
+    }, 5000);
+    return () => { clearInterval(timer); events.forEach((e) => window.removeEventListener(e, touch)); };
+  }, [user]);
   const login = async (username, password) => {
     const { token } = await api("/auth/login", { method: "POST", body: { username, password } });
     setToken(token);
     await refresh();
   };
   const logout = () => { setToken(null); setUser(null); };
-  return <AuthCtx.Provider value={{ user, ready, login, logout, refresh }}>{children}</AuthCtx.Provider>;
+  return (
+    <AuthCtx.Provider value={{ user, ready, login, logout, refresh }}>
+      {children}
+      {idleWarning && <div className="alert warn toast">You will be signed out in less than a minute because of inactivity. Move the mouse to stay signed in.</div>}
+    </AuthCtx.Provider>
+  );
 }
 
 export const useAuth = () => useContext(AuthCtx);
@@ -37,6 +59,8 @@ export function can(user, feature) {
     counterfeit: ["MANUFACTURER", "DISTRIBUTOR", "PHARMACY", "NGO_CLINIC", "INSPECTOR"],
     orgs: ["INSPECTOR"],
     audit: ["MANUFACTURER", "DISTRIBUTOR", "PHARMACY", "NGO_CLINIC", "INSPECTOR"],
+    forecast: ["PHARMACY", "NGO_CLINIC", "INSPECTOR"],
+    reports: ["MANUFACTURER", "DISTRIBUTOR", "PHARMACY", "NGO_CLINIC", "INSPECTOR"],
   };
   return (map[feature] || []).includes(t);
 }

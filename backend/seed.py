@@ -3,7 +3,11 @@ batch hashes are real SHA-256 values, transactions are real blockchain
 transactions, and every stock change is audited by the MySQL triggers."""
 import io
 import os
+import random
+import time
 from datetime import date, timedelta
+
+import db
 
 import pymysql
 from PIL import Image, ImageDraw, ImageFont
@@ -76,6 +80,23 @@ TRANSFERS = [
 ]
 
 
+# Average units dispensed per day at each pharmacy stock line during the replayed history.
+# Chosen so that some lines will sell out in time and others are forecast to expire unsold.
+DAILY_SALES = {
+    ("careplus", "SP-PCM-2601"): 9, ("careplus", "SP-PCM-2602"): 12, ("careplus", "SP-CTZ-2602"): 4,
+    ("careplus", "SP-ORS-2601"): 3, ("careplus", "ML-MET-2601"): 15,
+    ("wellcare", "SP-PCM-2601"): 5, ("wellcare", "SP-CTZ-2601"): 3, ("wellcare", "SP-AMX-2601"): 6, ("wellcare", "ML-VIT-2601"): 2,
+    ("greencross", "SP-PCM-2602"): 10, ("greencross", "SP-CTZ-2601"): 1, ("greencross", "ML-MET-2601"): 8, ("greencross", "ML-SAL-2601"): 1,
+}
+HISTORY_DAYS = 44
+
+
+def at_day(offset, hour=11):
+    """Simulated MySQL clock: `offset` days from today (negative = past)."""
+    d = T + timedelta(days=offset)
+    db.SIMULATED_NOW = int(time.mktime((d.year, d.month, d.day, hour, 0, 0, 0, 0, -1)))
+
+
 class Client:
     def __init__(self):
         self.c = app.test_client()
@@ -122,6 +143,7 @@ def run():
     root = pymysql.connect(host=config.MYSQL["host"], port=config.MYSQL["port"], user=config.MYSQL_ROOT_USER,
                            password=config.MYSQL_ROOT_PASSWORD, database=config.MYSQL["database"], autocommit=True)
 
+    at_day(-60, 10)
     org_ids = {}
     for name, typ, lic, city, lat, lng, user in ORGS:
         r = api.call("post", "/api/auth/register", json={
@@ -152,13 +174,15 @@ def run():
             med_ids[brand] = r["medicine_id"]
     print(f"  {len(med_ids)} medicines")
 
-    for batch_no, maker, brand, months, days_left, qty in BATCHES:
+    for i, (batch_no, maker, brand, months, days_left, qty) in enumerate(BATCHES):
+        at_day(-58 + i // 4, 10 + i % 4)
         api.call("post", "/api/batches", user=maker, json={
             "medicine_id": med_ids[brand], "batch_no": batch_no, "mfg_date": (T - timedelta(days=30 * months)).isoformat(),
             "expiry_date": (T + timedelta(days=days_left)).isoformat(), "quantity_produced": qty})
     print(f"  {len(BATCHES)} batches registered on-chain")
 
-    for batch_no, frm, to, qty in TRANSFERS:
+    for i, (batch_no, frm, to, qty) in enumerate(TRANSFERS):
+        at_day(-55 + i // 4, 9 + i % 4 * 2)
         api.call("post", "/api/transfers", user=frm, json={"batch_no": batch_no, "to_org_id": org_ids[to], "quantity": qty})
     print(f"  {len(TRANSFERS)} custody transfers recorded on-chain")
 
@@ -169,10 +193,22 @@ def run():
         "medicine_id": med_ids["Paracip 500"], "batch_no": "SP-PCM-2601", "mfg_date": T.isoformat(),
         "expiry_date": (T + timedelta(days=300)).isoformat(), "quantity_produced": 10})
 
-    # pharmacy sales (stock decrease -> audit trigger)
-    stock = {(s["batch_no"]): s for s in api.call("get", "/api/stock", user="careplus")}
-    api.call("post", f"/api/stock/{stock['SP-PCM-2601']['stock_id']}/dispense", user="careplus", json={"quantity": 150})
-    api.call("post", f"/api/stock/{stock['ML-MET-2601']['stock_id']}/dispense", user="careplus", json={"quantity": 220})
+    # daily pharmacy sales over the last HISTORY_DAYS days (each one audited by the stock trigger)
+    rng = random.Random(2526)
+    stock_ids = {}
+    for user in {u for u, _ in DAILY_SALES}:
+        for s_ in api.call("get", "/api/stock", user=user):
+            stock_ids[(user, s_["batch_no"])] = s_["stock_id"]
+    sold = 0
+    for day in range(-HISTORY_DAYS, 0):
+        for (user, batch_no), rate in DAILY_SALES.items():
+            qty = max(0, round(rate * rng.uniform(0.4, 1.6)))
+            if qty:
+                at_day(day, rng.randint(9, 20))
+                api.call("post", f"/api/stock/{stock_ids[(user, batch_no)]}/dispense", user=user, json={"quantity": qty})
+                sold += qty
+    print(f"  {HISTORY_DAYS} days of dispensing history replayed ({sold} units sold)")
+    db.SIMULATED_NOW = None
 
     api.call("post", "/api/alerts/expiry/run", user="inspector")
     print("  expiry alerts generated")
@@ -221,5 +257,6 @@ def run():
                    data={"image": (prescription_image(), "prescription.png", "image/png")},
                    content_type="multipart/form-data")
     print("  prescription OCR:", r.status_code, [e["matched_name"] for e in (r.json or {}).get("extracted_medicines", [])])
+    db.SIMULATED_NOW = None
     root.close()
     print(f"Seed complete. Log in with any of: {', '.join(list(org_ids) + ['inspector'])} / password {PW}")

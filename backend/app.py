@@ -12,7 +12,7 @@ from flask_cors import CORS
 import config
 from chain import ChainError
 from db import close_db, ensure_mongo_indexes
-from routes import alerts, auth, batches, catalog, dashboard, donations, prescriptions, stock, verify
+from routes import alerts, auth, batches, catalog, dashboard, donations, forecast, prescriptions, reports, stock, verify
 from services import BusinessError
 from validation import ValidationError
 
@@ -39,7 +39,7 @@ def create_app():
     app.json = JSON(app)
     app.config["MAX_CONTENT_LENGTH"] = (config.MAX_UPLOAD_MB + 1) * 1024 * 1024
     CORS(app, resources={r"/api/*": {"origins": config.CORS_ORIGINS}})
-    for m in (auth, catalog, batches, stock, verify, alerts, donations, prescriptions, dashboard):
+    for m in (auth, catalog, batches, stock, verify, alerts, donations, prescriptions, dashboard, forecast, reports):
         app.register_blueprint(m.bp)
     app.teardown_appcontext(close_db)
 

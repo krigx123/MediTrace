@@ -76,3 +76,31 @@ def test_ngo_candidates_ranked_by_distance(c):
     cands = c.get(f"/api/donations/requests/{reqs[0]['request_id']}/candidates", headers=h).json
     d = [x["distance_km"] for x in cands if x["distance_km"] is not None]
     assert d == sorted(d)
+
+
+@pytest.mark.parametrize("user", ["careplus", "inspector", "sunrise", "seva", "karnamed"])
+def test_every_report_runs_for_every_role(c, user):
+    h = token(c, user)
+    catalog = c.get("/api/reports", headers=h).json
+    assert catalog
+    for rep in catalog:
+        r = c.post(f"/api/reports/{rep['id']}", headers=h, json={})
+        assert r.status_code == 200, (rep["id"], r.json)
+
+
+def test_report_scope_and_validation(c):
+    h = token(c, "careplus")
+    rows = c.post("/api/reports/near_expiry", headers=h, json={"days": 120}).json["rows"]
+    assert rows and {r["org_name"] for r in rows} == {"CarePlus Pharmacy"}
+    assert c.post("/api/reports/near_expiry", headers=h, json={"days": "x"}).status_code == 400
+    assert c.post("/api/reports/units_by_type", headers=h, json={}).status_code == 404   # inspector-only report
+    csv_text = c.post("/api/reports/units_by_medicine/csv", headers=h, json={}).data.decode()
+    assert csv_text.startswith("MediTrace report")
+
+
+def test_forecast_flags_slow_moving_stock(c):
+    f = c.get("/api/forecast", headers=token(c, "greencross")).json
+    by_batch = {r["batch_no"]: r for r in f["rows"]}
+    assert by_batch["SP-CTZ-2601"]["risk"] == "HIGH"          # 1 unit/day, 75 days left
+    assert by_batch["SP-PCM-2602"]["risk"] == "LOW"           # fast seller, long shelf life
+    assert f["summary"]["units_at_risk"] > 0

@@ -17,6 +17,28 @@ const R = {
   confirm: (v, all) => (v !== all.password ? "Passwords do not match" : null),
 };
 
+export function passwordScore(pw) {
+  let s = 0;
+  if (pw.length >= 8) s++;
+  if (pw.length >= 12) s++;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++;
+  if (/\d/.test(pw)) s++;
+  if (/[^A-Za-z0-9]/.test(pw)) s++;
+  return Math.min(s, 4);
+}
+const LEVELS = [["Too weak", "#d92d20"], ["Weak", "#f79009"], ["Fair", "#fdb022"], ["Good", "#12a150"], ["Strong", "#067647"]];
+
+function PasswordMeter({ value }) {
+  if (!value) return null;
+  const sc = passwordScore(value);
+  return (
+    <div aria-live="polite">
+      <div className="pw-meter"><div style={{ width: `${(sc + 1) * 20}%`, background: LEVELS[sc][1] }} /></div>
+      <span className="small" style={{ color: LEVELS[sc][1] }}>{LEVELS[sc][0]}</span>
+    </div>
+  );
+}
+
 export default function Register() {
   const [done, setDone] = useState(null);
   const f = useForm({ org_name: "", org_type: "", licence_no: "", address: "", city: "Bengaluru", state: "Karnataka", contact_email: "",
@@ -56,7 +78,8 @@ export default function Register() {
             <h3>Administrator account</h3>
             <div className="form-row">
               {F("username", "Username", { autoComplete: "username" })}{F("email", "E-mail", { type: "email" })}
-              {F("password", "Password", { type: "password", autoComplete: "new-password" })}{F("confirm", "Confirm password", { type: "password" })}
+              <div>{F("password", "Password", { type: "password", autoComplete: "new-password" })}<PasswordMeter value={f.values.password} /></div>
+              {F("confirm", "Confirm password", { type: "password" })}
             </div>
             <div className="row"><button className="btn" disabled={f.busy}>{f.busy ? "Submitting…" : "Register"}</button><Link to="/login">Back to sign in</Link></div>
           </form>

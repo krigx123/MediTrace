@@ -14,6 +14,9 @@ from pymongo import ASCENDING, DESCENDING, GEOSPHERE, MongoClient
 import config
 
 _mongo = None
+# Only seed.py sets this (in-process, never reachable over HTTP): a Unix timestamp that MySQL
+# uses as NOW() on new connections, so demo history can be replayed on realistic past dates.
+SIMULATED_NOW = None
 
 
 def mysql_conn(autocommit=True):
@@ -28,6 +31,8 @@ def get_db():
         user = getattr(g, "user", None)
         with g.db.cursor() as cur:
             cur.execute("SET @app_user_id = %s", (user["user_id"] if user else None,))
+            if SIMULATED_NOW is not None:
+                cur.execute("SET TIMESTAMP = %s", (SIMULATED_NOW,))
     return g.db
 
 

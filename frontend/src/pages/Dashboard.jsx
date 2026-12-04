@@ -3,7 +3,8 @@ import { Bar, Doughnut } from "react-chartjs-2";
 import { Link } from "react-router-dom";
 import { num } from "../api";
 import { useAuth } from "../auth";
-import { Loading, useApi } from "../components/ui";
+import { can } from "../auth";
+import { Badge, Loading, useApi } from "../components/ui";
 
 ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
 
@@ -14,6 +15,7 @@ const SCAN_COLOR = { GENUINE: "#12a150", TAMPERED: "#d92d20", DUPLICATE: "#f7900
 export default function Dashboard() {
   const { user } = useAuth();
   const s = useApi("/dashboard");
+  const fc = useApi(can(user, "forecast") ? "/forecast" : null);
   const d = s.data;
   return (
     <>
@@ -52,6 +54,18 @@ export default function Dashboard() {
                 ) : <div className="empty">No scans yet.</div>}
               </div>
             </div>
+            {fc.data && (
+              <div className="card" style={{ marginTop: 16 }}>
+                <div className="row"><h3 style={{ margin: 0 }}>Waste-risk forecast</h3><span className="spacer" /><Link to="/forecast" className="small">Open forecast →</Link></div>
+                <p className="muted small" style={{ marginTop: 4 }}>
+                  <b style={{ color: "var(--danger)" }}>{num(fc.data.summary.units_at_risk)}</b> units are projected to expire unsold at current sales rates.
+                </p>
+                <table><thead><tr><th>Risk</th><th>Batch</th><th>Medicine</th>{user.role === "INSPECTOR" && <th>Holder</th>}<th>Unsold at expiry</th><th>Recommendation</th></tr></thead>
+                  <tbody>{fc.data.rows.filter((r) => r.risk !== "LOW").slice(0, 5).map((r) => (
+                    <tr key={r.stock_id}><td><Badge tone={r.risk === "MEDIUM" ? "warn" : "danger"}>{r.risk}</Badge></td><td>{r.batch_no}</td><td>{r.brand_name}</td>
+                      {user.role === "INSPECTOR" && <td>{r.org_name}</td>}<td>{num(r.projected_surplus)}</td><td className="small">{r.advice}</td></tr>))}</tbody></table>
+              </div>
+            )}
             <div className="grid g2" style={{ marginTop: 16 }}>
               <div className="card">
                 <h3>Redistribution pipeline</h3>

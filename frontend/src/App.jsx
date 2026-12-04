@@ -17,6 +17,8 @@ import MapPage from "./pages/MapPage";
 import Counterfeit from "./pages/Counterfeit";
 import Organizations from "./pages/Organizations";
 import Audit from "./pages/Audit";
+import Forecast from "./pages/Forecast";
+import Reports from "./pages/Reports";
 
 const NAV = [
   { section: "Overview" },
@@ -30,10 +32,12 @@ const NAV = [
   { to: "/transfers", label: "Custody history", icon: "⛓", feature: "transfers" },
   { section: "Safety & redistribution" },
   { to: "/expiry", label: "Expiry alerts", icon: "⏰", feature: "expiry" },
+  { to: "/forecast", label: "Waste forecast", icon: "📉", feature: "forecast" },
   { to: "/donations", label: "Redistribution", icon: "♥", feature: "donations" },
   { to: "/prescriptions", label: "Prescription OCR", icon: "✎", feature: "prescriptions" },
   { to: "/counterfeit", label: "Counterfeit alerts", icon: "⚠", feature: "counterfeit" },
-  { section: "Governance" },
+  { section: "Reports & governance" },
+  { to: "/reports", label: "Reports", icon: "▥", feature: "reports" },
   { to: "/organizations", label: "Organisations", icon: "🏛", feature: "orgs" },
   { to: "/audit", label: "Stock audit log", icon: "☰", feature: "audit" },
 ];
@@ -134,6 +138,8 @@ export default function App() {
         <Route path="/counterfeit" element={<Private feature="counterfeit"><Counterfeit /></Private>} />
         <Route path="/organizations" element={<Private feature="orgs"><Organizations /></Private>} />
         <Route path="/audit" element={<Private feature="audit"><Audit /></Private>} />
+        <Route path="/forecast" element={<Private feature="forecast"><Forecast /></Private>} />
+        <Route path="/reports" element={<Private feature="reports"><Reports /></Private>} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </AuthProvider>
