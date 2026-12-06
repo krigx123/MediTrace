@@ -55,7 +55,10 @@ class Report:
         for name, size in (("Heading 1", 16), ("Heading 2", 14), ("Heading 3", 12)):
             h = self.doc.styles[name]
             h.font.name = "Times New Roman"
-            h.element.rPr.rFonts.set(qn("w:eastAsia"), "Times New Roman")
+            rf = h.element.rPr.rFonts
+            rf.set(qn("w:eastAsia"), "Times New Roman")
+            for a in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):
+                rf.attrib.pop(qn(a), None)
             h.font.size = Pt(size)
             h.font.bold = True
             h.font.color.rgb = RGBColor(0, 0, 0)

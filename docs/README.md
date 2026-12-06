@@ -14,6 +14,10 @@ They are generated from the live system by `docs/build/build.py`, so all query o
 | **Evaluation guide (7–11)** | — | `Evaluation_Guide_Components_7_to_11` | Every rubric row of Components 7–11 mapped to report sections, demo steps and viva points: bring it to each evaluation |
 | 11: Demo and final report | 10 | `Component_11_Final_Report` | Final report in the prescribed RVCE format (cover, certificate, acknowledgement, abstract, TOC, list of figures, chapters 1–7, references, appendix of snapshots) |
 
+**Compact versions** (built by `build/compact.py`):
+- `MediTrace_Report`: the full report in the RVCE format, 28 pages (cover to appendix), using the ER diagram, relational schema, UNF→3NF figures and DFDs.
+- `MediTrace_Forms_Security_Validation`: forms, security and validation in 2 pages, each form mapped to the tables it writes.
+
 Supporting material:
 - `figures/normalization/`: Figures 0–3 (UNF → 1NF → 2NF → 3NF schema diagrams with FK arrows), each titled for printing plus an untitled `_bare` copy used in the reports.
 - `figures/`: ER diagram (Chen notation, with legend and the MongoDB collections), relational schema, DFD level 0/1/2, architecture (PNG and Graphviz `.dot` sources), UI screenshots, and query execution images.
@@ -38,6 +42,6 @@ The final schema is the one in `database/mysql/01_schema.sql`. Compared with the
 python manage.py reset                                   # from backend/: fresh data
 python ../queries/component4/run_component4.py           # re-run the test queries
 node docs/build/render_query_outputs.js queries/component4/output/results.json docs/figures/component4
-python docs/build/diagrams.py && python docs/build/build.py
+python docs/build/diagrams.py && python docs/build/build.py && python docs/build/compact.py
 ```
 (`build.py` needs python-docx, Pillow, LibreOffice (`soffice`) and poppler (`pdftotext`). `diagrams.py` needs Graphviz.)
