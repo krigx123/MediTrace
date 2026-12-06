@@ -1,0 +1,28 @@
+digraph D1 { rankdir=LR; nodesep=0.32; ranksep=1.0; fontname="Inter"; node[fontname="Inter"]; edge[fontname="Inter", fontsize=9.5, color="#222222", arrowsize=0.7];
+"ORG" [label=<<B><U>ORGANISATION USER</U></B>>, shape=box, style="filled,rounded", fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=13];
+"INS" [label=<<B><U>INSPECTOR</U></B>>, shape=box, style="filled,rounded", fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=13];
+"PUB" [label=<<B><U>PUBLIC</U></B>>, shape=box, style="filled,rounded", fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=13];
+"BC" [label=<<B><U>BLOCKCHAIN</U></B>>, shape=box, style="filled,rounded", fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=13];
+"P1" [label=<<FONT POINT-SIZE="9">1.0</FONT><BR/><B>Register &amp;<BR/>Authenticate</B>>, shape=circle, style=filled, fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=11, width=1.45, fixedsize=true];
+"P2" [label=<<FONT POINT-SIZE="9">2.0</FONT><BR/><B>Register<BR/>Medicine &amp;<BR/>Batch</B>>, shape=circle, style=filled, fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=11, width=1.45, fixedsize=true];
+"P3" [label=<<FONT POINT-SIZE="9">3.0</FONT><BR/><B>Transfer<BR/>Custody</B>>, shape=circle, style=filled, fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=11, width=1.45, fixedsize=true];
+"P4" [label=<<FONT POINT-SIZE="9">4.0</FONT><BR/><B>Verify Batch</B>>, shape=circle, style=filled, fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=11, width=1.45, fixedsize=true];
+"P5" [label=<<FONT POINT-SIZE="9">5.0</FONT><BR/><B>Expiry &amp;<BR/>Redistribute</B>>, shape=circle, style=filled, fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=11, width=1.45, fixedsize=true];
+"P6" [label=<<FONT POINT-SIZE="9">6.0</FONT><BR/><B>Prescription<BR/>OCR</B>>, shape=circle, style=filled, fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=11, width=1.45, fixedsize=true];
+"P7" [label=<<FONT POINT-SIZE="9">7.0</FONT><BR/><B>Reports &amp;<BR/>Forecast</B>>, shape=circle, style=filled, fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=11, width=1.45, fixedsize=true];
+"D1" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D1</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">ORGANIZATIONS / USER_ACCOUNT</FONT></TD></TR></TABLE>>];
+"D2" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D2</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">MEDICINE / BATCH</FONT></TD></TR></TABLE>>];
+"D3" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D3</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">STOCK / TRANSFER / AUDIT</FONT></TD></TR></TABLE>>];
+"D4" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D4</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">COUNTERFEIT_ALERT</FONT></TD></TR></TABLE>>];
+"D5" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D5</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">EXPIRY_ALERT / DONATION_*</FONT></TD></TR></TABLE>>];
+"D6" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D6</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">scan_logs (MongoDB)</FONT></TD></TR></TABLE>>];
+"D7" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D7</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">organization_geo (MongoDB)</FONT></TD></TR></TABLE>>];
+"D8" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D8</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">prescriptions (MongoDB)</FONT></TD></TR></TABLE>>];
+"ORG" -> "P1" [label="sign-up, login"]; "INS" -> "P1" [label="verify licence"]; "P1" -> "D1" [label="account"]; "P1" -> "D7" [label="location"];
+"ORG" -> "P2" [label="batch details"]; "P2" -> "BC" [label="registerBatch(hash)"]; "P2" -> "D2" [label="batch + tx hash"]; "P2" -> "D3" [label="initial stock"];
+"ORG" -> "P3" [label="batch, receiver, qty"]; "P3" -> "BC" [label="transferCustody"]; "P3" -> "D3" [label="transfer + audit"];
+"PUB" -> "P4" [label="QR / batch code"]; "D2" -> "P4" [label="record"]; "BC" -> "P4" [label="on-chain hash"]; "P4" -> "D6" [label="scan log"]; "P4" -> "D4" [label="alert"]; "P4" -> "PUB" [label="verdict"];
+"D3" -> "P5" [label="stock, expiry"]; "ORG" -> "P5" [label="listings, requests"]; "D7" -> "P5" [label="distances"]; "P5" -> "D5" [label="alerts, matches"];
+"ORG" -> "P6" [label="prescription"]; "P6" -> "D8" [label="encrypted image + text"]; "P6" -> "ORG" [label="matches"];
+"D3" -> "P7" [label="stock, audit"]; "D5" -> "P7"; "ORG" -> "P7" [label="report request"]; "P7" -> "ORG" [label="report, forecast"];
+}

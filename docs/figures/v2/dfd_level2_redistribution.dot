@@ -1,0 +1,24 @@
+digraph B { rankdir=LR; nodesep=0.35; ranksep=0.75; fontname="Inter"; node[fontname="Inter"]; edge[fontname="Inter", fontsize=9.5, color="#222222", arrowsize=0.7];
+labelloc=t; label=<<B>Process 5.0 – Expiry Monitoring &amp; Redistribution</B>>; fontsize=16;
+"EV" [label=<<B><U>MySQL EVENT</U></B>>, shape=box, style="filled,rounded", fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=13];
+"PH" [label=<<B><U>PHARMACY</U></B>>, shape=box, style="filled,rounded", fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=13];
+"NGO" [label=<<B><U>NGO / CLINIC</U></B>>, shape=box, style="filled,rounded", fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=13];
+"BC" [label=<<B><U>BLOCKCHAIN</U></B>>, shape=box, style="filled,rounded", fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=13];
+"P51" [label=<<FONT POINT-SIZE="9">5.1</FONT><BR/><B>Scan expiry<BR/>windows</B>>, shape=circle, style=filled, fillcolor="#C060DA", color="#7A1F95", penwidth=2, fontcolor=white, fontsize=11, width=1.35, fixedsize=true];
+"P52" [label=<<FONT POINT-SIZE="9">5.2</FONT><BR/><B>List eligible<BR/>stock</B>>, shape=circle, style=filled, fillcolor="#C060DA", color="#7A1F95", penwidth=2, fontcolor=white, fontsize=11, width=1.35, fixedsize=true];
+"P53" [label=<<FONT POINT-SIZE="9">5.3</FONT><BR/><B>Raise<BR/>request</B>>, shape=circle, style=filled, fillcolor="#C060DA", color="#7A1F95", penwidth=2, fontcolor=white, fontsize=11, width=1.35, fixedsize=true];
+"P54" [label=<<FONT POINT-SIZE="9">5.4</FONT><BR/><B>Rank donors<BR/>($geoNear)</B>>, shape=circle, style=filled, fillcolor="#C060DA", color="#7A1F95", penwidth=2, fontcolor=white, fontsize=11, width=1.35, fixedsize=true];
+"P55" [label=<<FONT POINT-SIZE="9">5.5</FONT><BR/><B>Match with<BR/>safety rules</B>>, shape=circle, style=filled, fillcolor="#C060DA", color="#7A1F95", penwidth=2, fontcolor=white, fontsize=11, width=1.35, fixedsize=true];
+"P56" [label=<<FONT POINT-SIZE="9">5.6</FONT><BR/><B>Ship &amp;<BR/>confirm</B>>, shape=circle, style=filled, fillcolor="#C060DA", color="#7A1F95", penwidth=2, fontcolor=white, fontsize=11, width=1.35, fixedsize=true];
+"D3" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D3</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">STOCK / BATCH</FONT></TD></TR></TABLE>>];
+"DR" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D2</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">SCHEDULE_RULE</FONT></TD></TR></TABLE>>];
+"D5" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D5</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">EXPIRY_ALERT</FONT></TD></TR></TABLE>>];
+"DL" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D5</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">DONATION_LISTING / REQUEST</FONT></TD></TR></TABLE>>];
+"D7" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D7</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">organization_geo</FONT></TD></TR></TABLE>>];
+"DT" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D3</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">CUSTODY_TRANSFER</FONT></TD></TR></TABLE>>];
+"EV" -> "P51" [label="daily"]; "D3" -> "P51"; "P51" -> "D5" [label="30/60/90 alerts"]; "PH" -> "P52" [label="stock, qty"]; "DR" -> "P52" [label="rules"];
+"P52" -> "DL"; "NGO" -> "P53" [label="medicine, qty"]; "P53" -> "DL"; "DL" -> "P54" [label="open listings"]; "D7" -> "P54" [label="distances"];
+"P54" -> "P55" [label="ranked donors"]; "DR" -> "P55"; "P55" -> "P56" [label="match"]; "P56" -> "BC" [label="transferCustody"]; "P56" -> "DT";
+"P56" -> "NGO" [label="shipment", constraint=false];
+{ rank=same; EV; PH; NGO; } { rank=same; P51; P52; P53; }
+}

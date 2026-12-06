@@ -11,3 +11,4 @@ blockchain/deployment.json
 docs/_build/
 docs/build/.cache/
 backend/.deps_installed
+docs/figures/v2/*_body.png

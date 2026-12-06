@@ -1,0 +1,19 @@
+digraph A { rankdir=LR; nodesep=0.35; ranksep=0.75; fontname="Inter"; node[fontname="Inter"]; edge[fontname="Inter", fontsize=9.5, color="#222222", arrowsize=0.7];
+labelloc=t; label=<<B>Process 4.0 – Verify Batch &amp; Detect Counterfeit</B>>; fontsize=16;
+"U" [label=<<B><U>SCANNER</U></B>>, shape=box, style="filled,rounded", fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=13];
+"BC" [label=<<B><U>BLOCKCHAIN</U></B>>, shape=box, style="filled,rounded", fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=13];
+"INS" [label=<<B><U>INSPECTOR</U></B>>, shape=box, style="filled,rounded", fillcolor="#F07272", color="#B02A2A", penwidth=2, fontcolor=white, fontsize=13];
+"P41" [label=<<FONT POINT-SIZE="9">4.1</FONT><BR/><B>Decode QR<BR/>/ normalise</B>>, shape=circle, style=filled, fillcolor="#C060DA", color="#7A1F95", penwidth=2, fontcolor=white, fontsize=11, width=1.35, fixedsize=true];
+"P42" [label=<<FONT POINT-SIZE="9">4.2</FONT><BR/><B>Fetch DB<BR/>record</B>>, shape=circle, style=filled, fillcolor="#C060DA", color="#7A1F95", penwidth=2, fontcolor=white, fontsize=11, width=1.35, fixedsize=true];
+"P43" [label=<<FONT POINT-SIZE="9">4.3</FONT><BR/><B>Recompute<BR/>SHA-256</B>>, shape=circle, style=filled, fillcolor="#C060DA", color="#7A1F95", penwidth=2, fontcolor=white, fontsize=11, width=1.35, fixedsize=true];
+"P44" [label=<<FONT POINT-SIZE="9">4.4</FONT><BR/><B>Read<BR/>on-chain hash</B>>, shape=circle, style=filled, fillcolor="#C060DA", color="#7A1F95", penwidth=2, fontcolor=white, fontsize=11, width=1.35, fixedsize=true];
+"P45" [label=<<FONT POINT-SIZE="9">4.5</FONT><BR/><B>Compare &amp;<BR/>classify</B>>, shape=circle, style=filled, fillcolor="#C060DA", color="#7A1F95", penwidth=2, fontcolor=white, fontsize=11, width=1.35, fixedsize=true];
+"P46" [label=<<FONT POINT-SIZE="9">4.6</FONT><BR/><B>Log scan &amp;<BR/>raise alert</B>>, shape=circle, style=filled, fillcolor="#C060DA", color="#7A1F95", penwidth=2, fontcolor=white, fontsize=11, width=1.35, fixedsize=true];
+"D2" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D2</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">BATCH / MEDICINE</FONT></TD></TR></TABLE>>];
+"D3" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D3</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">STOCK</FONT></TD></TR></TABLE>>];
+"D6" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D6</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">scan_logs</FONT></TD></TR></TABLE>>];
+"D4" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D4</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="9">COUNTERFEIT_ALERT</FONT></TD></TR></TABLE>>];
+"U" -> "P41" [label="code"]; "P41" -> "P42" [label="batch_no"]; "D2" -> "P42"; "P42" -> "P43" [label="batch row"]; "P41" -> "P44" [label="batch_no"];
+"BC" -> "P44" [label="getBatch()"]; "P43" -> "P45" [label="db hash"]; "P44" -> "P45" [label="chain hash"]; "D3" -> "P45" [label="holder?"];
+"P45" -> "P46" [label="verdict"]; "P46" -> "D6"; "P46" -> "D4" [label="if not genuine"]; "D4" -> "INS"; "P46" -> "U" [label="verdict + provenance"];
+}

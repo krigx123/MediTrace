@@ -1,0 +1,22 @@
+digraph D0 { rankdir=LR; nodesep=0.25; ranksep=1.6; fontname="Inter"; node[fontname="Inter"]; edge[fontname="Inter", fontsize=11, color="#111111", arrowsize=0.8];
+"MFR" [label=<<B><U>MANUFACTURER</U></B>>, shape=box, style="filled,rounded", fillcolor="#2B2B2B", fontcolor=white, fontsize=15, width=2.0, height=0.9];
+"DIST" [label=<<B><U>DISTRIBUTOR</U></B>>, shape=box, style="filled,rounded", fillcolor="#2B2B2B", fontcolor=white, fontsize=15, width=2.0, height=0.9];
+"PH" [label=<<B><U>PHARMACY</U></B>>, shape=box, style="filled,rounded", fillcolor="#2B2B2B", fontcolor=white, fontsize=15, width=2.0, height=0.9];
+"P0" [label=<<FONT POINT-SIZE="11">0.0</FONT><BR/><BR/><B>MediTrace<BR/>System</B>>, shape=circle, style=filled, fillcolor="#2B2B2B", fontcolor=white, fontsize=17, width=2.9, fixedsize=true];
+"NGO" [label=<<B><U>NGO / CLINIC</U></B>>, shape=box, style="filled,rounded", fillcolor="#2B2B2B", fontcolor=white, fontsize=15, width=2.0, height=0.9];
+"INS" [label=<<B><U>INSPECTOR</U></B>>, shape=box, style="filled,rounded", fillcolor="#2B2B2B", fontcolor=white, fontsize=15, width=2.0, height=0.9];
+"PUB" [label=<<B><U>PATIENT / PUBLIC</U></B>>, shape=box, style="filled,rounded", fillcolor="#2B2B2B", fontcolor=white, fontsize=15, width=2.0, height=0.9];
+"D1" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D1</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="11">MySQL Database (13 tables)</FONT></TD></TR></TABLE>>];
+"D2" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" SIDES="TB"><TR><TD SIDES="TBR" WIDTH="34"><B>D2</B></TD><TD SIDES="TB" WIDTH="150"><FONT POINT-SIZE="11">MongoDB (scan_logs, prescriptions, organization_geo)</FONT></TD></TR></TABLE>>];
+"BC" [label=<<B>Ethereum blockchain</B><BR/>MediTraceRegistry>, shape=box, style="filled,rounded", fillcolor="#2B2B2B", fontcolor=white, fontsize=13];
+{ rank=same; MFR; DIST; PH; } { rank=same; NGO; INS; PUB; }
+"MFR" -> "P0" [label="medicines, batches, transfers"]; "P0" -> "MFR" [label="QR codes, tx receipts"];
+"DIST" -> "P0" [label="custody transfers"]; "P0" -> "DIST" [label="stock, provenance"];
+"PH" -> "P0" [label="scans, sales, listings"]; "P0" -> "PH" [label="verdicts, expiry alerts"];
+"P0" -> "NGO" [label="ranked donors, OCR results"]; "NGO" -> "P0" [label="requests, prescriptions"];
+"P0" -> "INS" [label="counterfeit alerts, audit trail"]; "INS" -> "P0" [label="licence verification, recalls"];
+"P0" -> "PUB" [label="genuine / tampered / unknown"]; "PUB" -> "P0" [label="batch code"];
+"P0" -> "D1" [dir=both, label="transactional records"]; "P0" -> "D2" [dir=both, label="logs, images, geo"];
+"P0" -> "BC" [dir=both, label="batch hash, custody tx"];
+{ rank=same; D1; D2; BC; NGO; INS; PUB; }
+}
