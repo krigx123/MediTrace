@@ -15,7 +15,7 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
 
 from build import DOCS, build_full
-from content import ENTITIES, FDS, OBJECTIVES, REFERENCES, SCHEMA, SCOPE
+from content import ENTITIES, FDS, RELATIONSHIPS, OBJECTIVES, REFERENCES, SCHEMA, SCOPE
 from docx_lib import BLUE, TEAM, Report, _optimised, fig, to_pdf
 
 
@@ -31,12 +31,43 @@ def side_by_side(r, items, height_cm=9.0, col_cm=8.2):
         width = min(col_cm, height_cm * w / h)
         cell.text = ""
         p = cell.paragraphs[0]; p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.add_run().add_picture(path, width=Cm(width))
+        outline(p.add_run().add_picture(path, width=Cm(width)))
         r.fig_no += 1
         c = cell.add_paragraph(); c.alignment = WD_ALIGN_PARAGRAPH.CENTER
         run = c.add_run(f"Figure {r.fig_no}: {cap}"); run.italic = True; run.font.size = Pt(9.5); run.font.color.rgb = BLUE
         r.figures.append((r.fig_no, cap))
     r.doc.add_paragraph().paragraph_format.space_after = Pt(0)
+
+
+def outline(shape, width_emu=9525):
+    """Thin (0.75 pt) black border around an inline picture."""
+    spPr = shape._inline.graphic.graphicData.pic.spPr
+    ln = OxmlElement("a:ln"); ln.set("w", str(width_emu))
+    fill = OxmlElement("a:solidFill"); clr = OxmlElement("a:srgbClr"); clr.set("val", "000000")
+    fill.append(clr); ln.append(fill); spPr.append(ln)
+    return shape
+
+
+_orig_figure = Report.figure
+_orig_chapter = Report.chapter
+
+
+def _figure_with_border(self, *a, **kw):
+    n = _orig_figure(self, *a, **kw)
+    outline(self.doc.inline_shapes[-1])
+    return n
+
+
+def _chapter_flowing(self, no, title, new_page=True):
+    """Chapters continue on the same page (no forced break), kept together with what follows."""
+    para = self.doc.add_paragraph()
+    para.paragraph_format.space_before = Pt(18 if self.headings else 0)
+    para.paragraph_format.keep_with_next = True
+    run = para.add_run(f"CHAPTER {no}"); run.bold = True; run.font.size = Pt(16)
+    h = self.doc.add_heading(title, level=1)
+    h.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    h.paragraph_format.space_before = Pt(0)
+    self.headings.append((1, f"{no}. {title}", f"CHAPTER {no}"))
 
 
 def tight(r, text, **kw):
@@ -110,16 +141,9 @@ def ch3(r, no=3):
         ("SCAN_LOGS, PRESCRIPTIONS, ORGANIZATION_GEO", "MongoDB", "Scan history with db/chain hashes; encrypted prescription image and OCR text; GeoJSON location of each organisation.")],
         widths=[4.0, 2.6, 10.0], size=9, caption="Entities of MediTrace")
     r.h2(f"{no}.2 Relationships used")
-    r.bullets([
-        "**1:N** – employs (ORGANIZATIONS–USER_ACCOUNT), manufactures (ORGANIZATIONS–MEDICINE), classified_as (SCHEDULE_RULE–MEDICINE), "
-        "has_batch (MEDICINE–BATCH), registers (USER_ACCOUNT–BATCH), moves / sends / receives (BATCH and two ORGANIZATIONS roles–CUSTODY_TRANSFER), "
-        "audited_by, triggers, lists (STOCK–STOCK_AUDIT / EXPIRY_ALERT / DONATION_LISTING), flags and raised_by (COUNTERFEIT_ALERT), "
-        "raises and requests (DONATION_REQUEST), fulfils (SCHEDULE_RULE rules on redistribution).",
-        "**M:N** – holds (ORGANIZATIONS–BATCH) resolved by the associative entity **STOCK**; matched_with (DONATION_LISTING–DONATION_REQUEST) "
-        "resolved by **REDISTRIBUTION**.",
-        "**1:1** – shipped_by: each REDISTRIBUTION is shipped by one CUSTODY_TRANSFER.",
-        "**Cross-store (dashed)** – scanned_in, scans, uploads and located_at link MySQL rows to MongoDB documents by ID, without an enforced FK.",
-    ])
+    r.table(["#", "Relationship", "Entities", "Card.", "Participation / notes"], RELATIONSHIPS + [
+        ("—", "scanned_in / scans / uploads / located_at", "BATCH, USER_ACCOUNT, ORGANIZATIONS – MongoDB", "1 : N", "Cross-store: ID reference, no enforced FK")],
+        widths=[1.2, 3.0, 5.6, 1.6, 5.2], size=8.5, caption="Relationships, cardinality and participation")
     r.h2(f"{no}.3 ER Diagram")
     r.p("Chen notation: rectangles are entities (rounded = associative, dashed = MongoDB collection), diamonds are relationships, "
         "ovals attributes (underlined = key, dashed = derived), double lines total participation.")
@@ -142,12 +166,12 @@ def ch4(r, no=4):
     r.p("MediTrace (process 0.0) exchanges data with the manufacturer, distributor, pharmacy, NGO/clinic, inspector and the public. "
         "Transactional records go to MySQL (13 tables), logs, images and locations to MongoDB, and batch hashes and custody "
         "transactions to the MediTraceRegistry contract on Ethereum.")
-    r.figure(fig("dfd_level0.png"), "DFD Level 0 of MediTrace", width_cm=16.5)
+    r.figure(fig("dfd_level0.png"), "DFD Level 0 of MediTrace", width_cm=15.5)
     r.h2(f"{no}.2 DFD Level 1")
     r.p("Level 1 splits the system into seven processes: 1.0 registration and authentication, 2.0 medicine and batch registration, "
         "3.0 custody transfer, 4.0 verification, 5.0 expiry monitoring and redistribution, 6.0 prescription OCR and 7.0 reports and "
         "forecast, with data stores D1–D5 in MySQL and D6–D8 in MongoDB.")
-    r.figure(fig("dfd_level1.png"), "DFD Level 1 of MediTrace", width_cm=14, max_height_cm=15.5)
+    r.figure(fig("dfd_level1.png"), "DFD Level 1 of MediTrace", width_cm=14, max_height_cm=12)
     r.h2(f"{no}.3 DFD Level 2")
     r.p("Process 4.0 decodes the QR code, fetches the batch, recomputes its SHA-256, reads the on-chain hash, checks the scanner's "
         "custody, classifies the scan, logs it in MongoDB and raises an alert if needed. Process 5.0 starts from the nightly event, "
@@ -162,6 +186,9 @@ def ch5(r, no=5):
         "so that every fact is stored once and no update, insertion or deletion anomaly can occur.")
     r.h2(f"{no}.1 Relational Model")
     r.table(["Relation", "Attributes and keys"], SCHEMA, widths=[3.8, 12.8], size=8.5, caption="Final relational schema (MySQL)")
+    r.table(["Relation", "Functional dependencies (determinant → dependants)"], [(a, b) for a, b, _ in FDS],
+            widths=[3.8, 12.8], size=8.5, caption="Functional dependencies of the final relations")
+    r._fd_tab = r.tab_no
     r.h2(f"{no}.2 Normalization")
     r.p("The starting point is the data as a user would keep it without design (Figure "
         f"{r.fig_no + 1}): three nested relations ORGANIZATION_UNF, BATCH_UNF and DONATION_UNF whose cells hold repeating groups "
@@ -183,6 +210,9 @@ def ch5(r, no=5):
     r.figure(fig("normalization", "fig2_2nf_bare.png"), "MediTrace schema in Second Normal Form (2NF) with referential integrity constraints",
              width_cm=14, max_height_cm=17)
     r.h2(f"{no}.5 Third Normal Form (3NF) and BCNF")
+    r.p(f"Removing the transitive dependencies in Table {r.tab_no + 1} gives the final schema of Figure {r.fig_no + 1}, "
+        "with every foreign key shown.")
+    r.figure(fig("normalization", "fig3_3nf_bare.png"), "MediTrace schema in Third Normal Form (3NF / BCNF)", width_cm=13, max_height_cm=18)
     r.table(["Relation (2NF)", "Transitive dependency", "3NF decomposition"], [
         ("BATCH", "medicine_id → brand_name, generic_name, schedule_code; schedule_code → donation_allowed",
          "MEDICINE(medicine_id, …, schedule_code) + SCHEDULE_RULE(schedule_code, donation_allowed, min_shelf_life_days)"),
@@ -190,12 +220,8 @@ def ch5(r, no=5):
         ("STOCK_AUDIT", "(old_quantity, new_quantity) → quantity_change", "quantity_change dropped; computed in queries"),
         ("DONATION_REQUEST", "listing_id duplicates the path through REDISTRIBUTION", "request asks for medicine_id; listing chosen only in REDISTRIBUTION"),
     ], widths=[3.2, 6.4, 7.0], size=9, caption="Transitive dependencies removed to reach 3NF")
-    r.table(["Relation", "Functional dependencies (determinant → dependants)"], [(a, b) for a, b, _ in FDS],
-            widths=[3.8, 12.8], size=8.5, caption="Functional dependencies of the final relations")
-    r.p("Every determinant in the table above is a primary key or a column declared UNIQUE, so all 13 relations are in **BCNF** "
-        "and therefore also in 3NF, 2NF and 1NF. Figure "
-        f"{r.fig_no + 1} shows the final schema with all foreign keys.")
-    r.figure(fig("normalization", "fig3_3nf_bare.png"), "MediTrace schema in Third Normal Form (3NF / BCNF)", width_cm=13, max_height_cm=18)
+    r.p(f"Every determinant in Table {r._fd_tab} is a primary key or a column declared UNIQUE, so all 13 relations are in **BCNF** "
+        "and therefore also in 3NF, 2NF and 1NF.")
 
 
 def security_and_forms(r, num="6", sub=True):
@@ -310,6 +336,8 @@ def _compact_toc(self, entries=None, figures=False):
 
 def build_report():
     Report.toc = _compact_toc
+    Report.figure = _figure_with_border
+    Report.chapter = _chapter_flowing
     build_full("MediTrace_Report", "Mini - Project Report", [ch1, ch2, ch3, ch4, ch5, ch6, ch7, refs, appx])
 
 

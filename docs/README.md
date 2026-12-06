@@ -15,7 +15,7 @@ They are generated from the live system by `docs/build/build.py`, so all query o
 | 11: Demo and final report | 10 | `Component_11_Final_Report` | Final report in the prescribed RVCE format (cover, certificate, acknowledgement, abstract, TOC, list of figures, chapters 1–7, references, appendix of snapshots) |
 
 **Compact versions** (built by `build/compact.py`):
-- `MediTrace_Report`: the full report in the RVCE format, 28 pages (cover to appendix), using the ER diagram, relational schema, UNF→3NF figures and DFDs.
+- `MediTrace_Report`: the full report in the RVCE format, 25 pages (cover to appendix), using the ER diagram, relational schema, UNF→3NF figures and DFDs.
 - `MediTrace_Forms_Security_Validation`: forms, security and validation in 2 pages, each form mapped to the tables it writes.
 
 Supporting material:
