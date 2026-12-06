@@ -58,16 +58,32 @@ def _figure_with_border(self, *a, **kw):
     return n
 
 
-def _chapter_flowing(self, no, title, new_page=True):
-    """Chapters continue on the same page (no forced break), kept together with what follows."""
-    para = self.doc.add_paragraph()
-    para.paragraph_format.space_before = Pt(18 if self.headings else 0)
-    para.paragraph_format.keep_with_next = True
-    run = para.add_run(f"CHAPTER {no}"); run.bold = True; run.font.size = Pt(16)
-    h = self.doc.add_heading(title, level=1)
-    h.alignment = WD_ALIGN_PARAGRAPH.CENTER
+def _chapter_one_line(self, no, title, new_page=True):
+    """Each chapter starts on a new page; number and title on one line, e.g. 'CHAPTER 4 - Data Flow Diagram'."""
+    body = self.doc.element.body
+    # drop the spacer paragraph left after a table/figure: if it spills onto a new page it would leave an empty page
+    while len(body) > 1 and body[-2].tag == qn("w:p") and not "".join(body[-2].itertext()).strip() \
+            and not body[-2].findall(".//" + qn("w:drawing")) and not body[-2].findall(".//" + qn("w:br")):
+        body.remove(body[-2])
+    h = self.doc.add_heading(f"CHAPTER {no} - {title}", level=1)
+    # page_break_before (not a break paragraph) so a full previous page never produces an empty page
+    h.paragraph_format.page_break_before = bool(new_page and self.headings)
+    h.alignment = WD_ALIGN_PARAGRAPH.LEFT
     h.paragraph_format.space_before = Pt(0)
-    self.headings.append((1, f"{no}. {title}", f"CHAPTER {no}"))
+    self.headings.append((1, f"{no}. {title}", f"CHAPTER {no} - "))
+
+
+def keep_tables_whole(doc):
+    """No table is split across pages: rows cannot break and every row is kept with the next."""
+    for t in doc.tables:
+        rows = t.rows
+        for i, row in enumerate(rows):
+            trPr = row._tr.get_or_add_trPr()
+            cs = OxmlElement("w:cantSplit"); cs.set(qn("w:val"), "true"); trPr.append(cs)
+            if i < len(rows) - 1:
+                for cell in row.cells:
+                    for para in cell.paragraphs:
+                        para.paragraph_format.keep_with_next = True
 
 
 def tight(r, text, **kw):
@@ -211,7 +227,8 @@ def ch5(r, no=5):
              width_cm=14, max_height_cm=17)
     r.h2(f"{no}.5 Third Normal Form (3NF) and BCNF")
     r.p(f"Removing the transitive dependencies in Table {r.tab_no + 1} gives the final schema of Figure {r.fig_no + 1}, "
-        "with every foreign key shown.")
+        f"with every foreign key shown. Every determinant in Table {r._fd_tab} is a primary key or a column declared UNIQUE, so all "
+        "13 relations are in **BCNF** and therefore also in 3NF, 2NF and 1NF.")
     r.figure(fig("normalization", "fig3_3nf_bare.png"), "MediTrace schema in Third Normal Form (3NF / BCNF)", width_cm=13, max_height_cm=18)
     r.table(["Relation (2NF)", "Transitive dependency", "3NF decomposition"], [
         ("BATCH", "medicine_id → brand_name, generic_name, schedule_code; schedule_code → donation_allowed",
@@ -220,8 +237,6 @@ def ch5(r, no=5):
         ("STOCK_AUDIT", "(old_quantity, new_quantity) → quantity_change", "quantity_change dropped; computed in queries"),
         ("DONATION_REQUEST", "listing_id duplicates the path through REDISTRIBUTION", "request asks for medicine_id; listing chosen only in REDISTRIBUTION"),
     ], widths=[3.2, 6.4, 7.0], size=9, caption="Transitive dependencies removed to reach 3NF")
-    r.p(f"Every determinant in Table {r._fd_tab} is a primary key or a column declared UNIQUE, so all 13 relations are in **BCNF** "
-        "and therefore also in 3NF, 2NF and 1NF.")
 
 
 def security_and_forms(r, num="6", sub=True):
@@ -246,6 +261,8 @@ def security_and_forms(r, num="6", sub=True):
         ("Transport and reliability", "POST + JSON for state changes, CORS to the front-end origin, security headers, 5 MB upload limit; MySQL transaction rolled back if the chain call fails",
          "API"),
     ], widths=[3.0, 9.6, 4.0], size=8.5, caption="Security layers of MediTrace")
+    if not sub:
+        r.page_break()
     H(f"{num}.2 Forms and Validation")
     r.p("Each form validates three times: the React form checks while the user types, the API repeats every check "
         "(validation.py) because a client can be bypassed, and the database has the final say through constraints, triggers and "
@@ -337,7 +354,7 @@ def _compact_toc(self, entries=None, figures=False):
 def build_report():
     Report.toc = _compact_toc
     Report.figure = _figure_with_border
-    Report.chapter = _chapter_flowing
+    Report.chapter = _chapter_one_line
     build_full("MediTrace_Report", "Mini - Project Report", [ch1, ch2, ch3, ch4, ch5, ch6, ch7, refs, appx])
 
 
@@ -355,7 +372,7 @@ def build_note():
         "collections), and the security layers follow the data flows of the Level 0 DFD: users → API → MySQL / MongoDB / "
         "Ethereum. Rules are enforced at the latest layer that can be trusted, so the database and the contract reject what the "
         "form would have stopped.", indent=False, after=4)
-    security_and_forms(r, "1")
+    security_and_forms(r, "1", sub=False)
     r.h2("1.3 Enforcement in the Database")
     r.bullets([
         "**CHECK:** expiry_date > mfg_date; quantities > 0; from_org_id <> to_org_id; latitude/longitude ranges; inspector has no org_id, others must.",
@@ -365,6 +382,7 @@ def build_note():
     ])
     side_by_side(r, [(fig("screens", "form-register-validation.png"), "Client-side validation on registration"),
                      (fig("screens", "form-transfer-validation.png"), "Transfer refused: more units than in stock")], height_cm=5.6)
+    keep_tables_whole(r.doc)
     path = os.path.join(DOCS, "MediTrace_Forms_Security_Validation.docx")
     r.save(path)
     pdf = to_pdf(path)
