@@ -378,6 +378,8 @@ def build_note():
     for el in sec._sectPr.findall(qn("w:pgBorders")):
         sec._sectPr.remove(el)
     security_and_forms(r, None, sub=False, between=_db_enforcement)
+    side_by_side(r, [(fig("screens", "form-register-validation.png"), "Client-side validation on registration"),
+                     (fig("screens", "form-transfer-validation.png"), "Transfer refused: more units than in stock")], height_cm=6.0)
     keep_tables_whole(r.doc)
     path = os.path.join(DOCS, "MediTrace_Forms_Security_Validation.docx")
     r.save(path)
