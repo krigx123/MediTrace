@@ -239,10 +239,10 @@ def ch5(r, no=5):
     ], widths=[3.2, 6.4, 7.0], size=9, caption="Transitive dependencies removed to reach 3NF")
 
 
-def security_and_forms(r, num="6", sub=True):
-    """Shared by Chapter 6 of the report and the standalone note."""
-    H = r.h2 if sub else r.h2
-    H(f"{num}.1 Security")
+def security_and_forms(r, num="6", sub=True, between=None):
+    """Shared by Chapter 6 of the report and the standalone note (num=None: unnumbered headings)."""
+    H = lambda i, text: r.h2(f"{num}.{i} {text}" if num else text)
+    H(1, "Security")
     r.p("Security protects the identity of organisations, the integrity of batch and custody records, and the privacy of "
         "prescriptions. It is layered across the UI, the Flask API, MySQL, MongoDB and the blockchain (DFD Level 0).", after=4)
     r.table(["Layer", "Mechanism", "Tables / stores protected"], [
@@ -261,9 +261,11 @@ def security_and_forms(r, num="6", sub=True):
         ("Transport and reliability", "POST + JSON for state changes, CORS to the front-end origin, security headers, 5 MB upload limit; MySQL transaction rolled back if the chain call fails",
          "API"),
     ], widths=[3.0, 9.6, 4.0], size=8.5, caption="Security layers of MediTrace")
+    if between:
+        between(r)
     if not sub:
         r.page_break()
-    H(f"{num}.2 Forms and Validation")
+    H(2, "Forms and Validation")
     r.p("Each form validates three times: the React form checks while the user types, the API repeats every check "
         "(validation.py) because a client can be bypassed, and the database has the final say through constraints, triggers and "
         "procedures. Server errors are shown under the same field.", after=4)
@@ -358,30 +360,24 @@ def build_report():
     build_full("MediTrace_Report", "Mini - Project Report", [ch1, ch2, ch3, ch4, ch5, ch6, ch7, refs, appx])
 
 
-def build_note():
-    r = Report()
-    r._header_footer(r.doc.sections[0], True, "full")
-    s = r.doc.sections[0]
-    s.top_margin = s.bottom_margin = Cm(2.0)
-    r.p("RV College of Engineering®, Bengaluru – 59 · Department of Computer Science and Engineering", align="center", bold=True, after=0, size=11)
-    r.p("Database Management Systems (CD252IA) · Academic Year 2025-2026", align="center", after=4, size=11)
-    r.p("Design of Forms, Security and Validation", align="center", bold=True, size=16, after=0)
-    r.p("MediTrace – Medicine Provenance and Redistribution System · " + ", ".join(f"{n.title()} ({u})" for n, u in TEAM),
-        align="center", italic=True, size=10.5, after=6)
-    r.p("**Basis.** The forms below write exactly the relations of the ER diagram and relational schema (13 MySQL tables, 3 MongoDB "
-        "collections), and the security layers follow the data flows of the Level 0 DFD: users → API → MySQL / MongoDB / "
-        "Ethereum. Rules are enforced at the latest layer that can be trusted, so the database and the contract reject what the "
-        "form would have stopped.", indent=False, after=4)
-    security_and_forms(r, "1", sub=False)
-    r.h2("1.3 Enforcement in the Database")
+def _db_enforcement(r):
+    r.h2("Enforcement in the Database")
     r.bullets([
         "**CHECK:** expiry_date > mfg_date; quantities > 0; from_org_id <> to_org_id; latitude/longitude ranges; inspector has no org_id, others must.",
         "**UNIQUE:** licence_no, wallet_address, username, email, batch_no, reg_tx_hash, tx_hash, (batch_id, org_id), (stock_id, alert_level), transfer_id.",
         "**Triggers and procedures:** trg_batch_immutable; audit triggers on STOCK; append-only STOCK_AUDIT; sp_transfer_custody and sp_match_redistribution SIGNAL on violations.",
         "**Foreign keys:** ON DELETE RESTRICT everywhere (CASCADE only STOCK → STOCK_AUDIT); MongoDB collections use $jsonSchema validators.",
     ])
-    side_by_side(r, [(fig("screens", "form-register-validation.png"), "Client-side validation on registration"),
-                     (fig("screens", "form-transfer-validation.png"), "Transfer refused: more units than in stock")], height_cm=5.6)
+
+
+def build_note():
+    """Plain two-page note: no header, footer, page border or cover details."""
+    r = Report()
+    sec = r.doc.sections[0]
+    sec.top_margin = sec.bottom_margin = Cm(2.0)
+    for el in sec._sectPr.findall(qn("w:pgBorders")):
+        sec._sectPr.remove(el)
+    security_and_forms(r, None, sub=False, between=_db_enforcement)
     keep_tables_whole(r.doc)
     path = os.path.join(DOCS, "MediTrace_Forms_Security_Validation.docx")
     r.save(path)

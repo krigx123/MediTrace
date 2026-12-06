@@ -16,7 +16,7 @@ They are generated from the live system by `docs/build/build.py`, so all query o
 
 **Compact versions** (built by `build/compact.py`):
 - `MediTrace_Report`: the full report in the RVCE format, 27 pages (cover to appendix), using the ER diagram, relational schema, UNF→3NF figures and DFDs.
-- `MediTrace_Forms_Security_Validation`: forms, security and validation in 3 pages (one table per page), each form mapped to the tables it writes.
+- `MediTrace_Forms_Security_Validation`: forms, security and validation in 2 plain pages (no header, footer or cover details; one table per page), each form mapped to the tables it writes.
 
 Supporting material:
 - `figures/normalization/`: Figures 0–3 (UNF → 1NF → 2NF → 3NF schema diagrams with FK arrows), each titled for printing plus an untitled `_bare` copy used in the reports.
