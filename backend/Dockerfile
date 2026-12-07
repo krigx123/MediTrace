@@ -13,6 +13,8 @@ COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY database /srv/database
 COPY backend/ ./
+# Windows checkouts may convert line endings to CRLF; the shell script must be LF to run in Linux.
+RUN sed -i 's/\r$//' start.sh
 COPY --from=web /web/dist /srv/frontend/dist
 EXPOSE 5000
-CMD ["sh", "start.sh"]
+CMD ["sh", "./start.sh"]
