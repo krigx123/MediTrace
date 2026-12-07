@@ -13,6 +13,8 @@ COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY database /srv/database
 COPY backend/ ./
+# a Windows checkout may give start.sh CRLF line endings, which sh rejects ("set: Illegal option -")
+RUN sed -i 's/\r$//' start.sh
 COPY --from=web /web/dist /srv/frontend/dist
 EXPOSE 5000
 CMD ["sh", "start.sh"]
