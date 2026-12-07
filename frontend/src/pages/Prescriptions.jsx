@@ -26,7 +26,7 @@ export default function Prescriptions() {
     try { setRes(await api("/prescriptions", { method: "POST", form })); list.reload(); } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
   const confirm = async () => {
-    await api(`/prescriptions/${res.prescription_id}/confirm`, { method: "POST", body: { medicine_ids: res.extracted_medicines.map((m) => m.matched_medicine_id) } });
+    await api(`/prescriptions/${res.prescription_id}/confirm`, { method: "POST", body: { medicine_ids: res.extracted_medicines.flatMap((m) => m.medicine_ids || [m.matched_medicine_id]) } });
     toast("Medicines confirmed"); list.reload();
   };
   return (
@@ -45,9 +45,24 @@ export default function Prescriptions() {
           <h2>Extracted medicines</h2>
           {!res ? <div className="empty">Upload a prescription to see results.</div> : (
             <>
-              <Table rows={res.extracted_medicines} empty="No catalogue medicines recognised." columns={[
-                { label: "Text read", key: "raw_name" }, { label: "Matched medicine", key: "matched_name" },
-                { label: "Confidence", render: (m) => <Badge tone={m.confidence >= 0.85 ? "ok" : m.confidence >= 0.7 ? "warn" : "danger"}>{Math.round(m.confidence * 100)}%</Badge> },
+              <p className="small muted" style={{ marginTop: 0 }}>
+                {res.extracted_medicines.length} medicine{res.extracted_medicines.length === 1 ? "" : "s"} recognised, in prescription order.
+              </p>
+              <Table rows={res.extracted_medicines.map((m, i) => ({ ...m, id: i }))} empty="No catalogue medicines recognised." columns={[
+                { label: "#", render: (m) => m.id + 1 },
+                { label: "Text read", render: (m) => (
+                  <>
+                    <div>{m.raw_name}</div>
+                    {m.generic_line && <div className="small muted">also read: {m.generic_line}</div>}
+                  </>
+                ) },
+                { label: "Matched medicine", render: (m) => (
+                  <>
+                    <div><b>{m.matched_name}</b></div>
+                    <Badge tone={m.match_type === "generic" ? "info" : ""}>{m.match_type === "generic" ? "generic: any listed brand" : "brand"}</Badge>
+                  </>
+                ) },
+                { label: "Confidence", render: (m) => <Badge tone={m.confidence >= 0.95 ? "ok" : "warn"}>{Math.round(m.confidence * 100)}%</Badge> },
               ]} />
               {res.extracted_medicines.length > 0 && <button className="btn" style={{ marginTop: 10 }} onClick={confirm}>Confirm these medicines</button>}
               <details style={{ marginTop: 10 }}><summary className="small">Raw OCR text</summary><pre className="mono" style={{ whiteSpace: "pre-wrap" }}>{res.ocr_text}</pre></details>
@@ -58,10 +73,14 @@ export default function Prescriptions() {
       {res && (
         <div className="card" style={{ marginTop: 16 }}>
           <h2>Nearby pharmacies with stock</h2>
-          <Table rows={res.nearby_stock} empty="No pharmacy currently holds these medicines." columns={[
-            { label: "Pharmacy", key: "org_name" }, { label: "Medicine", key: "brand_name" }, { label: "Units", render: (r) => num(r.units) },
-            { label: "Distance", render: (r) => r.distance_km != null ? `${r.distance_km} km` : "—" },
-          ]} />
+          <p className="small muted" style={{ marginTop: 0 }}>
+            Pharmacies holding the most prescribed medicines first, then the nearest (MongoDB $geoNear). Units are current unexpired stock.
+          </p>
+          {(res.pharmacies || []).length === 0 ? <div className="empty">No pharmacy currently holds these medicines.</div> : (
+            <div className="grid g3">
+              {res.pharmacies.map((p, i) => <PharmacyCard key={p.org_id} p={p} best={i === 0 && p.covered === p.total} />)}
+            </div>
+          )}
         </div>
       )}
       <div className="card" style={{ marginTop: 16 }}>
@@ -75,5 +94,36 @@ export default function Prescriptions() {
         </Loading>
       </div>
     </>
+  );
+}
+
+function PharmacyCard({ p, best }) {
+  const full = p.covered === p.total;
+  return (
+    <div className="card" style={{ boxShadow: "none", borderColor: best ? "var(--ok)" : undefined, borderWidth: best ? 2 : 1 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
+        <div>
+          <div style={{ fontWeight: 700 }}>{p.org_name}</div>
+          <div className="small muted">{p.distance_km != null ? `${p.distance_km} km away` : "distance unknown"}{best ? " · best option" : ""}</div>
+        </div>
+        <Badge tone={full ? "ok" : "warn"}>{p.covered} / {p.total} medicines</Badge>
+      </div>
+      <div style={{ height: 6, background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 999, margin: "10px 0", overflow: "hidden" }}>
+        <div style={{ width: `${(100 * p.covered) / p.total}%`, height: "100%", background: full ? "var(--ok)" : "var(--warn)" }} />
+      </div>
+      <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        {p.medicines.map((m) => (
+          <li key={m.item} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "3px 0" }}>
+            <span>✓ {m.brand_name}</span>
+            <span className="small muted">
+              {num(m.units)} units{m.soonest_expiry_days <= 30 ? <> · <span style={{ color: "var(--warn)" }}>expires in {m.soonest_expiry_days} d</span></> : ""}
+            </span>
+          </li>
+        ))}
+        {p.missing.map((name) => (
+          <li key={name} style={{ padding: "3px 0", color: "var(--danger)" }}>✗ {name} <span className="small">not in stock</span></li>
+        ))}
+      </ul>
+    </div>
   );
 }

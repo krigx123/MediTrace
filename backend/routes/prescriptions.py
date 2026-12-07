@@ -4,6 +4,7 @@ The image and the raw OCR text are encrypted with AES-256-GCM before they are
 stored in MongoDB (GridFS); nothing from a prescription ever goes on-chain.
 """
 import io
+import re
 from datetime import datetime, timezone
 
 from bson import ObjectId
@@ -19,7 +20,9 @@ from services import org_point, rank_orgs_by_distance
 
 bp = Blueprint("prescriptions", __name__, url_prefix="/api/prescriptions")
 ALLOWED = {"image/png", "image/jpeg", "image/webp"}
-MATCH_THRESHOLD = 60
+BRAND_MIN = 85      # a brand name must match at least this well (rapidfuzz score 0-100)
+GENERIC_MIN = 85    # same for a generic (salt) name
+NUMBERING = re.compile(r"^\s*(?:\d+\s*[.)]|[-*\u2022]|rx\b)\s*", re.I)
 
 
 def run_ocr(img_bytes):
@@ -35,36 +38,105 @@ def run_ocr(img_bytes):
     return pytesseract.image_to_string(img)
 
 
-def match_medicines(text):
-    meds = query("SELECT medicine_id, brand_name, generic_name, strength FROM MEDICINE")
-    lines = [l.strip() for l in text.splitlines() if len(l.strip()) >= 3]
-    found = {}
-    for line in lines:
-        low = line.lower()
-        for m in meds:
-            for name in (m["brand_name"], m["generic_name"]):
-                score = fuzz.partial_ratio(name.lower(), low) if len(low) >= len(name) else fuzz.ratio(name.lower(), low)
-                if score >= MATCH_THRESHOLD and score > found.get(m["medicine_id"], {}).get("score", 0):
-                    found[m["medicine_id"]] = {"raw_name": line[:80], "matched_medicine_id": m["medicine_id"],
-                                               "matched_name": f"{m['brand_name']} ({m['generic_name']} {m['strength'] or ''})".strip(),
-                                               "score": score, "confidence": round(score / 100, 2)}
-    return sorted(found.values(), key=lambda x: -x["score"])
+def _score(name, line):
+    """How well `name` appears in `line` (0-100). Short lines are compared whole, long ones by best substring."""
+    name, line = name.lower(), line.lower()
+    if len(line) < len(name) * 0.6:
+        return 0
+    return fuzz.partial_ratio(name, line) if len(line) >= len(name) else fuzz.ratio(name, line)
 
 
-def nearby_stock(medicine_ids, origin):
-    if not medicine_ids:
+def _strength_num(text):
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml|iu)\b", text or "", re.I)
+    return m.group(1) if m else None
+
+
+def _label(m):
+    return f"{m['brand_name']} ({m['generic_name']} {m['strength'] or ''})".strip()
+
+
+def match_medicines(text, meds=None):
+    """Turns OCR text into prescription items, in the order they were written.
+
+    Each line gives at most one item. A brand name (e.g. 'Paracip 500') maps to that medicine. A generic
+    line right under a brand of the same salt (e.g. 'Paracetamol 500 mg') only confirms that brand. A generic
+    name on its own maps to every catalogue brand of that salt and strength, any of which can be dispensed."""
+    if meds is None:
+        meds = query("SELECT medicine_id, brand_name, generic_name, strength FROM MEDICINE")
+    items, seen, last = [], set(), None
+    for raw in text.splitlines():
+        line = NUMBERING.sub("", raw).strip()
+        if len(line) < 3:
+            continue
+        brand = max(((_score(m["brand_name"], line), m) for m in meds), key=lambda x: x[0], default=(0, None))
+        if brand[0] >= BRAND_MIN:
+            m = brand[1]
+            if m["medicine_id"] in seen:
+                continue
+            seen.add(m["medicine_id"])
+            last = {"raw_name": line[:80], "match_type": "brand", "matched_medicine_id": m["medicine_id"],
+                    "medicine_ids": [m["medicine_id"]], "matched_name": _label(m), "brand_name": m["brand_name"],
+                    "generic_name": m["generic_name"], "score": brand[0], "confidence": round(brand[0] / 100, 2),
+                    "generic_line": None}
+            items.append(last)
+            continue
+        gen = max(((_score(m["generic_name"], line), m) for m in meds), key=lambda x: x[0], default=(0, None))
+        if gen[0] < GENERIC_MIN:
+            last = None
+            continue
+        salt = gen[1]["generic_name"].lower()
+        if last and last["generic_name"].lower() == salt and not last["generic_line"]:
+            last["generic_line"] = line[:80]          # describes the brand on the line above
+            continue
+        same = [m for m in meds if m["generic_name"].lower() == salt]
+        want = _strength_num(line)
+        if want:
+            same = [m for m in same if _strength_num(m["strength"]) == want] or same
+        ids = [m["medicine_id"] for m in same if m["medicine_id"] not in seen]
+        if not ids:
+            continue
+        seen.update(ids)
+        names = ", ".join(m["brand_name"] for m in same if m["medicine_id"] in ids)
+        last = None
+        items.append({"raw_name": line[:80], "match_type": "generic", "matched_medicine_id": ids[0], "medicine_ids": ids,
+                      "matched_name": f"{gen[1]['generic_name']} {gen[1]['strength'] or ''}".strip() + f" (any of: {names})",
+                      "brand_name": names, "generic_name": gen[1]["generic_name"], "score": gen[0],
+                      "confidence": round(gen[0] / 100, 2), "generic_line": None})
+    return items
+
+
+def nearby_pharmacies(items, origin):
+    """One entry per pharmacy holding any prescribed item: which items it has (units, nearest expiry) and which
+    it lacks. Pharmacies with the most items come first, then the nearest."""
+    ids = sorted({i for it in items for i in it["medicine_ids"]})
+    if not ids:
         return []
-    marks = ",".join(["%s"] * len(medicine_ids))
-    rows = query(f"""SELECT h.org_id, h.org_name, h.brand_name, b.medicine_id, SUM(h.quantity_available) AS units,
+    marks = ",".join(["%s"] * len(ids))
+    rows = query(f"""SELECT h.org_id, h.org_name, b.medicine_id, h.brand_name, SUM(h.quantity_available) AS units,
                             MIN(h.days_to_expiry) AS soonest_expiry_days
                      FROM v_current_holdings h JOIN BATCH b ON b.batch_id = h.batch_id
                      WHERE h.org_type = 'PHARMACY' AND h.days_to_expiry > 0 AND b.status = 'ACTIVE'
-                       AND b.medicine_id IN ({marks})
-                     GROUP BY h.org_id, h.org_name, h.brand_name, b.medicine_id""", tuple(medicine_ids))
-    dist = rank_orgs_by_distance(origin, {r["org_id"] for r in rows})
+                       AND h.quantity_available > 0 AND b.medicine_id IN ({marks})
+                     GROUP BY h.org_id, h.org_name, b.medicine_id, h.brand_name""", tuple(ids))
+    stock = {}
     for r in rows:
-        r["distance_km"] = dist.get(r["org_id"])
-    return sorted(rows, key=lambda r: r["distance_km"] if r["distance_km"] is not None else 1e9)
+        stock.setdefault(r["org_id"], {"org_name": r["org_name"], "by_med": {}})["by_med"][r["medicine_id"]] = r
+    dist = rank_orgs_by_distance(origin, set(stock))
+    out = []
+    for org_id, s in stock.items():
+        have, missing = [], []
+        for it in items:
+            held = [s["by_med"][i] for i in it["medicine_ids"] if i in s["by_med"]]
+            if held:
+                have.append({"item": it["raw_name"], "brand_name": ", ".join(h["brand_name"] for h in held),
+                             "units": int(sum(h["units"] for h in held)),
+                             "soonest_expiry_days": min(h["soonest_expiry_days"] for h in held)})
+            else:
+                missing.append(it["brand_name"] if it["match_type"] == "brand" else it["generic_name"])
+        out.append({"org_id": org_id, "org_name": s["org_name"], "distance_km": dist.get(org_id),
+                    "covered": len(have), "total": len(items), "medicines": have, "missing": missing})
+    out.sort(key=lambda p: (-p["covered"], p["distance_km"] if p["distance_km"] is not None else 1e9))
+    return out
 
 
 @bp.post("")
@@ -95,7 +167,7 @@ def upload():
     origin = org_point(g.user["org_id"]) if g.user["org_id"] else None
     origin = origin or [77.5946, 12.9716]
     return jsonify(prescription_id=str(pid), ocr_text=text, extracted_medicines=extracted,
-                   nearby_stock=nearby_stock([e["matched_medicine_id"] for e in extracted], origin)), 201
+                   pharmacies=nearby_pharmacies(extracted, origin)), 201
 
 
 def _own(pid):
