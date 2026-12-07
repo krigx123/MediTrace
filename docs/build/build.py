@@ -179,7 +179,7 @@ def build_c7():
     def progress(r, no):
         r.chapter(no, "Implementation Status and Next Steps")
         r.p("By the midterm the complete database layer and a working prototype are in place:", indent=False)
-        r.bullets(["MySQL schema (13 tables, 5 views, 7 triggers, 3 procedures, 1 event, 6 roles) in database/mysql.",
+        r.bullets(["MySQL schema (13 tables, 5 views, 5 triggers, 3 procedures, 1 event, 6 roles) in database/mysql.",
                    "MongoDB collections with $jsonSchema validators, GridFS and 2dsphere / compound indexes.",
                    "MediTraceRegistry smart contract deployed on a local Hardhat node and integrated through web3.py.",
                    "Flask API and React UI for all five roles; seed data created through the API, including 44 days of replayed dispensing history.",
