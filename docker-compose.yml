@@ -30,6 +30,8 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_ROOT_PASSWORD: root      # must match the mysql service above (overrides any local backend/.env)
       MONGO_URI: mongodb://mongo:27017
       CHAIN_RPC_URL: http://chain:8545
       # first start (and every restart of the in-memory chain) rebuilds the demo data

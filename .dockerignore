@@ -1,0 +1,9 @@
+# Local-only files must not reach the image: backend/.env holds the password of a locally
+# installed MySQL (written by start.bat) and would override the Docker settings.
+**/.env
+**/node_modules
+**/__pycache__
+backend/chain_state.json
+frontend/dist
+.git
+docs
