@@ -6,7 +6,8 @@ services:
     command: --event-scheduler=ON
     environment:
       MYSQL_ROOT_PASSWORD: root
-    ports: ["3306:3306"]
+    # host port 3307 so a locally installed MySQL on 3306 does not block the stack (the app uses mysql:3306 inside Docker)
+    ports: ["3307:3306"]
     volumes: [mysql_data:/var/lib/mysql]
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
@@ -15,7 +16,8 @@ services:
 
   mongo:
     image: mongo:7
-    ports: ["27017:27017"]
+    # host port 27018 for the same reason (a local MongoDB service uses 27017)
+    ports: ["27018:27017"]
     volumes: [mongo_data:/data/db]
 
   chain:
