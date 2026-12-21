@@ -225,3 +225,43 @@ def geocode():
         return jsonify(error=f"Location search unavailable ({type(e).__name__})"), 502
     return jsonify([{"label": r.get("display_name"), "lat": float(r["lat"]), "lng": float(r["lon"]),
                      "type": r.get("type")} for r in rows])
+
+
+# ---------- map tiles, fetched by the server ----------
+# Browsers like Brave strip the Referer header, and tile.openstreetmap.org then answers "Access blocked".
+# The server fetches tiles with a proper User-Agent, keeps them on disk (shared by every user) and falls
+# back to Esri's World Street Map if OpenStreetMap refuses.
+TILE_DIR = os.environ.get("TILE_CACHE_DIR", os.path.join(os.path.dirname(os.path.dirname(__file__)), "tile_cache"))
+TILE_SOURCES = [
+    ("osm", "https://tile.openstreetmap.org/{z}/{x}/{y}.png"),
+    ("esri", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"),
+]
+
+
+@bp.get("/tiles/<int:z>/<int:x>/<int:y>.png")
+def tile(z, x, y):
+    from flask import Response, send_file
+    if not (0 <= z <= 19 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+        return jsonify(error="tile out of range"), 400
+    path = os.path.join(TILE_DIR, str(z), str(x), f"{y}.png")
+    if os.path.exists(path) and time.time() - os.path.getmtime(path) < 30 * 86400:
+        return send_file(path, mimetype="image/png", max_age=7 * 86400)
+    for _name, url in TILE_SOURCES:
+        try:
+            req = urllib.request.Request(url.format(z=z, x=x, y=y), headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                if r.status != 200 or not r.headers.get("Content-Type", "").startswith("image/"):
+                    continue
+                data = r.read()
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + ".tmp", "wb") as f:
+                f.write(data)
+            os.replace(path + ".tmp", path)
+            resp = Response(data, mimetype=r.headers.get("Content-Type", "image/png"))
+            resp.headers["Cache-Control"] = "public, max-age=604800"
+            return resp
+        except Exception:  # noqa: BLE001 - try the next source
+            continue
+    if os.path.exists(path):  # stale copy is better than nothing
+        return send_file(path, mimetype="image/png")
+    return jsonify(error="tile unavailable"), 502

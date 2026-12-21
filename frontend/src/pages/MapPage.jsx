@@ -1,6 +1,7 @@
 import L from "leaflet";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Circle, CircleMarker, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Marker, Popup, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import BaseTiles from "../components/BaseTiles";
 import { api, fmtDateTime } from "../api";
 
 const CAT = {
@@ -119,7 +120,7 @@ export default function MapPage() {
           {busy && <div className="map-busy"><span className="spinner" /> Fetching real places from OpenStreetMap…</div>}
           {origin && (
             <MapContainer center={[origin.lat, origin.lng]} zoom={13} style={{ height: "100%", width: "100%" }}>
-              <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <BaseTiles />
               <Controller origin={origin} radius={radius} focus={focus} onMoved={(c) => {
                 if (Math.abs(c.lat - origin.lat) + Math.abs(c.lng - origin.lng) > 0.004) setMoved(c);
               }} />

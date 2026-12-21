@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { CircleMarker, MapContainer, useMap, useMapEvents } from "react-leaflet";
+import BaseTiles from "../components/BaseTiles";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -118,7 +119,7 @@ function DetailsForm({ org, onDone }) {
       </div>
       <div className="map" style={{ height: 300 }}>
         <MapContainer center={center} zoom={f.values.latitude !== "" ? 15 : 11} style={{ height: "100%", width: "100%" }}>
-          <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          <BaseTiles />
           <Picker lat={f.values.latitude} lng={f.values.longitude} onPick={pick} />
         </MapContainer>
       </div>

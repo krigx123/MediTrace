@@ -7,3 +7,4 @@ backend/chain_state.json
 frontend/dist
 .git
 docs
+backend/tile_cache
