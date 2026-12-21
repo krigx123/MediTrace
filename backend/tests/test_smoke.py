@@ -108,15 +108,17 @@ def test_forecast_flags_slow_moving_stock(c):
 
 def test_two_step_registration(c):
     """Sign up with basics only; the inspector can't verify until licence + location are submitted."""
+    import time
+    tag = str(int(time.time() * 1000))[-8:]
     r = c.post("/api/auth/register", json={"org_name": "Two Step Chemists", "org_type": "PHARMACY", "city": "Mysuru",
-                                           "username": "twostep", "email": "twostep@example.org", "password": "Twostep123"})
+                                           "username": f"twostep{tag}", "email": f"twostep{tag}@example.org", "password": "Twostep123"})
     assert r.status_code == 201, r.json
     org_id, h = r.json["org_id"], {"Authorization": "Bearer " + r.json["token"]}
     insp = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"username": "inspector", "password": PW}).json["token"]}
     assert c.post(f"/api/orgs/{org_id}/verification", json={"status": "VERIFIED"}, headers=insp).status_code == 409
     assert c.post("/api/auth/verification", json={"licence_no": "x"}, headers=h).status_code == 400
     ok = c.post("/api/auth/verification", headers=h, json={
-        "licence_no": "KA-RET-2026-5150", "address": "12 Sayyaji Rao Road", "city": "Mysuru", "state": "Karnataka",
+        "licence_no": f"KA-RET-{tag}", "address": "12 Sayyaji Rao Road", "city": "Mysuru", "state": "Karnataka",
         "contact_email": "hello@twostep.example.org", "latitude": 12.3051, "longitude": 76.6551})
     assert ok.status_code == 200, ok.json
     assert c.post(f"/api/orgs/{org_id}/verification", json={"status": "VERIFIED"}, headers=insp).status_code == 200

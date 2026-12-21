@@ -14,7 +14,9 @@ Only the coordinates and the search text leave the server; no user data is sent.
 import json
 import os
 import re
+import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -30,7 +32,7 @@ bp = Blueprint("places", __name__, url_prefix="/api/places")
 OVERPASS_URLS = [u.strip() for u in os.environ.get(
     "OVERPASS_URLS",
     "https://overpass-api.de/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter,"
-    "https://overpass.kumi.systems/api/interpreter,https://overpass.private.coffee/api/interpreter").split(",") if u.strip()]
+    "https://overpass.private.coffee/api/interpreter").split(",") if u.strip()]
 NOMINATIM_URL = os.environ.get("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
 USER_AGENT = "MediTrace/1.0 (academic DBMS project; healthcare map)"
 CACHE_HOURS = 24
@@ -98,18 +100,33 @@ def http_json(url, data=None, timeout=30):
         return json.loads(r.read().decode("utf-8"))
 
 
-def fetch_overpass(lat, lng, radius_m):
+def fetch_overpass(lat, lng, radius_m, budget_s=40):
+    """Tries each Overpass server in turn within a total time budget; one more round after a short pause
+    if a server said it was busy (429 / 502 / 504)."""
     body = urllib.parse.urlencode({"data": overpass_query(lat, lng, radius_m)}).encode()
+    deadline = time.time() + budget_s
     errors = []
-    for url in OVERPASS_URLS:
-        try:
-            d = http_json(url, data=body, timeout=35)
-            if "elements" in d:
-                return d["elements"], url
-            errors.append(f"{url}: no elements")
-        except Exception as e:  # noqa: BLE001 - try the next mirror
-            errors.append(f"{urllib.parse.urlparse(url).netloc}: {type(e).__name__}")
-    raise RuntimeError("; ".join(errors))
+    for attempt in range(2):
+        busy = False
+        for url in OVERPASS_URLS:
+            left = deadline - time.time()
+            if left < 3:
+                break
+            host = urllib.parse.urlparse(url).netloc
+            try:
+                d = http_json(url, data=body, timeout=min(30, left))
+                if "elements" in d:
+                    return d["elements"], url
+                errors.append(f"{host}: unexpected answer")
+            except urllib.error.HTTPError as e:
+                busy = busy or e.code in (429, 502, 503, 504)
+                errors.append(f"{host}: HTTP {e.code}{' (busy)' if e.code in (429, 502, 503, 504) else ''}")
+            except Exception as e:  # noqa: BLE001 - try the next server
+                errors.append(f"{host}: {'timed out' if 'timed out' in str(e) else type(e).__name__}")
+        if not busy or deadline - time.time() < 8:
+            break
+        time.sleep(3)
+    raise RuntimeError("; ".join(errors[-4:]))
 
 
 def ensure_indexes(db):
@@ -121,35 +138,112 @@ def ensure_indexes(db):
     db.osm_places.create_index([("category", ASCENDING)])
     db.osm_fetches.create_index("fetched_at", expireAfterSeconds=CACHE_HOURS * 3600)
     db.osm_fetches.create_index("key", unique=True)
+    load_snapshot(db)
     _indexes_ready = True
 
 
-def store(db, elements):
+def to_doc(e, now=None):
+    """One Overpass element -> one osm_places document (None if it is not a named healthcare / NGO place)."""
+    t = e.get("tags") or {}
+    cat = categorize(t)
+    lat = e.get("lat") or (e.get("center") or {}).get("lat")
+    lng = e.get("lon") or (e.get("center") or {}).get("lon")
+    name = t.get("name") or t.get("name:en") or t.get("operator")
+    if not cat or lat is None or lng is None or not name:
+        return None
+    return {
+        "osm_id": f"{e['type']}/{e['id']}", "name": name, "category": cat,
+        "kind": t.get("amenity") or t.get("shop") or t.get("healthcare") or t.get("office") or t.get("social_facility"),
+        "address": address_of(t), "phone": t.get("phone") or t.get("contact:phone"),
+        "website": t.get("website") or t.get("contact:website"), "opening_hours": t.get("opening_hours"),
+        "emergency": t.get("emergency"), "speciality": t.get("healthcare:speciality"),
+        "location": {"type": "Point", "coordinates": [float(lng), float(lat)]}, "updated_at": now or datetime.now(timezone.utc),
+    }
+
+
+def store_docs(db, docs):
     from pymongo import UpdateOne
-    now = datetime.now(timezone.utc)
-    ops = []
-    for e in elements:
-        t = e.get("tags") or {}
-        cat = categorize(t)
-        lat = e.get("lat") or (e.get("center") or {}).get("lat")
-        lng = e.get("lon") or (e.get("center") or {}).get("lon")
-        if not cat or lat is None or lng is None:
-            continue
-        name = t.get("name") or t.get("name:en") or t.get("operator")
-        if not name:
-            continue
-        doc = {
-            "osm_id": f"{e['type']}/{e['id']}", "name": name, "category": cat,
-            "kind": t.get("amenity") or t.get("shop") or t.get("healthcare") or t.get("office") or t.get("social_facility"),
-            "address": address_of(t), "phone": t.get("phone") or t.get("contact:phone"),
-            "website": t.get("website") or t.get("contact:website"), "opening_hours": t.get("opening_hours"),
-            "emergency": t.get("emergency"), "speciality": t.get("healthcare:speciality"),
-            "location": {"type": "Point", "coordinates": [float(lng), float(lat)]}, "updated_at": now,
-        }
-        ops.append(UpdateOne({"osm_id": doc["osm_id"]}, {"$set": doc}, upsert=True))
+    ops = [UpdateOne({"osm_id": d["osm_id"]}, {"$set": d}, upsert=True) for d in docs if d]
     if ops:
         db.osm_places.bulk_write(ops, ordered=False)
     return len(ops)
+
+
+def store(db, elements):
+    now = datetime.now(timezone.utc)
+    return store_docs(db, [to_doc(e, now) for e in elements])
+
+
+SNAPSHOT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                        "database", "mongo", "osm_places_snapshot.json.gz")
+
+
+def load_snapshot(db):
+    """Loads the bundled snapshot of real OpenStreetMap places (made with fetch_osm_places.py) when the
+    collection is empty, so the map has data even when the public Overpass servers are busy."""
+    import gzip
+    if db.osm_places.estimated_document_count() or not os.path.exists(SNAPSHOT):
+        return 0
+    with gzip.open(SNAPSHOT, "rt", encoding="utf-8") as f:
+        snap = json.load(f)
+    now = datetime.now(timezone.utc)
+    for d in snap["places"]:
+        d["updated_at"] = now
+    return store_docs(db, snap["places"])
+
+
+def km_between(lat1, lng1, lat2, lng2):
+    import math
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lng2 - lng1) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(a))
+
+
+def covering_fetch(db, lat, lng, radius_km):
+    """A fetch from the last 24 h whose circle already contains the requested circle, if any."""
+    for f in db.osm_fetches.find({"center": {"$exists": True}}):
+        if km_between(lat, lng, f["center"]["lat"], f["center"]["lng"]) + radius_km <= f["radius_km"] + 0.05:
+            return f
+    return None
+
+
+_bg_lock = threading.Lock()
+_bg_running = set()
+_last_error = {}
+
+
+def live_fetch(db, lat, lng, radius_km, budget_s):
+    elements, url = fetch_overpass(lat, lng, int(radius_km * 1000), budget_s=budget_s)
+    n = store(db, elements)
+    key = f"{lat:.3f},{lng:.3f},{int(radius_km * 1000)}"
+    db.osm_fetches.update_one({"key": key}, {"$set": {
+        "key": key, "center": {"lat": lat, "lng": lng}, "radius_km": radius_km,
+        "fetched_at": datetime.now(timezone.utc), "count": n, "server": url}}, upsert=True)
+    return db.osm_fetches.find_one({"key": key})
+
+
+def start_background_fetch(lat, lng, radius_km):
+    """Refreshes an area in a background thread. Skipped for 2 minutes after the servers failed."""
+    if time.time() - _last_error.get("at", 0) < 120:
+        return False
+    key = f"{lat:.2f},{lng:.2f},{radius_km}"
+    with _bg_lock:
+        if key in _bg_running or len(_bg_running) >= 2:
+            return key in _bg_running
+        _bg_running.add(key)
+
+    def work():
+        try:
+            live_fetch(mongo(), lat, lng, radius_km, budget_s=60)
+            _last_error.clear()
+        except Exception as e:  # noqa: BLE001
+            _last_error.update(msg=str(e), at=time.time())
+        finally:
+            with _bg_lock:
+                _bg_running.discard(key)
+
+    threading.Thread(target=work, daemon=True).start()
+    return True
 
 
 @bp.get("/nearby")
@@ -168,20 +262,26 @@ def nearby():
     db = mongo()
     ensure_indexes(db)
 
-    # Same area (≈110 m grid) and same or smaller radius fetched in the last 24 h → serve from MongoDB
-    key = f"{lat:.3f},{lng:.3f},{radius_m}"
-    cached = db.osm_fetches.find_one({"key": key})
-    source, stale, error, t0 = "cache", False, None, time.time()
+    # Already fetched in the last 24 h (same spot, or a bigger circle around it) -> serve from MongoDB.
+    # Otherwise: if places are saved for this area, answer with them at once and refresh in the
+    # background; only an area with nothing saved waits for the live fetch.
+    cached = covering_fetch(db, lat, lng, radius_km)
+    source, stale, error, refreshing, t0 = "cache", False, None, False, time.time()
     if not cached or request.args.get("refresh") == "1":
-        try:
-            elements, url = fetch_overpass(lat, lng, radius_m)
-            n = store(db, elements)
-            db.osm_fetches.update_one({"key": key}, {"$set": {"key": key, "fetched_at": datetime.now(timezone.utc),
-                                                              "count": n, "server": url}}, upsert=True)
-            source = urllib.parse.urlparse(url).netloc
-        except Exception as e:  # noqa: BLE001
-            stale, error, source = True, str(e), "stored"
-    fetched = db.osm_fetches.find_one({"key": key})
+        has_saved = db.osm_places.count_documents(
+            {"location": {"$geoWithin": {"$centerSphere": [[lng, lat], radius_km / 6371]}}}, limit=1)
+        if has_saved and request.args.get("refresh") != "1":
+            refreshing = start_background_fetch(lat, lng, radius_km)
+            source, stale = "stored", True
+            error = _last_error.get("msg") if not refreshing else None
+        else:
+            try:
+                cached = live_fetch(db, lat, lng, radius_km, budget_s=25 if has_saved else 45)
+                source = urllib.parse.urlparse(cached["server"]).netloc
+            except Exception as e:  # noqa: BLE001
+                _last_error.update(msg=str(e), at=time.time())
+                stale, error, source = True, str(e), "stored"
+    fetched = cached
 
     pipeline = [
         {"$geoNear": {"near": {"type": "Point", "coordinates": [lng, lat]}, "distanceField": "dist_m",
@@ -209,7 +309,7 @@ def nearby():
     return jsonify(origin={"lat": lat, "lng": lng}, radius_km=radius_km, places=places, counts=counts,
                    categories=CATEGORIES, orgs=orgs, source=source, stale=stale, error=error,
                    fetched_at=fetched["fetched_at"].isoformat() if fetched else None,
-                   took_ms=int((time.time() - t0) * 1000))
+                   refreshing=refreshing, took_ms=int((time.time() - t0) * 1000))
 
 
 @bp.get("/geocode")

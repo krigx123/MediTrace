@@ -67,6 +67,17 @@ export default function MapPage() {
     finally { setBusy(false); setMoved(null); }
   }, []);
   useEffect(() => { if (origin) load(origin, radius); }, [origin, radius, load]);
+  // Saved places are shown at once while the server refreshes the area; reload quietly afterwards.
+  const polls = useRef(0);
+  useEffect(() => { polls.current = 0; }, [origin, radius]);
+  useEffect(() => {
+    if (!data?.refreshing || polls.current >= 3 || !origin) return undefined;
+    const t = setTimeout(async () => {
+      polls.current += 1;
+      try { setData(await api(`/places/nearby?lat=${origin.lat.toFixed(6)}&lng=${origin.lng.toFixed(6)}&radius_km=${radius}`)); } catch { /* keep what we have */ }
+    }, 15000);
+    return () => clearTimeout(t);
+  }, [data, origin, radius]);
 
   // 3. Search any location (Nominatim)
   useEffect(() => {
@@ -113,8 +124,12 @@ export default function MapPage() {
 
       {geoMsg && <div className="alert info" style={{ marginBottom: 10 }}>{geoMsg}</div>}
       {err && <div className="alert error">{err}</div>}
-      {data?.stale && <div className="alert warn">OpenStreetMap could not be reached, so these are the places last saved for this area. ({data.error})</div>}
-
+      {data?.stale && data.refreshing && (
+        <div className="alert info"><span className="spinner" /> Showing the <b>{data.places.length} real places saved</b> for this area while fresh data is fetched from OpenStreetMap in the background.</div>
+      )}
+      {data?.stale && !data.refreshing && (data.places.length
+        ? <div className="alert info">OpenStreetMap's public servers are busy right now, so the map shows the <b>{data.places.length} real places saved</b> for this area in MongoDB. Press ↻ Refresh in a couple of minutes for live data.{data.error && <span className="small muted"> ({data.error})</span>}</div>
+        : <div className="alert warn">OpenStreetMap's public servers are busy and nothing is saved for this area yet. Press ↻ Refresh in a couple of minutes.{data.error && <span className="small muted"> ({data.error})</span>}</div>)}
       <div className="map-layout">
         <div className="map big">
           {busy && <div className="map-busy"><span className="spinner" /> Fetching real places from OpenStreetMap…</div>}
@@ -166,7 +181,7 @@ export default function MapPage() {
           </div>
           {data && (
             <div className="small muted" style={{ marginTop: 8 }}>
-              Data © OpenStreetMap contributors · {data.source === "cache" ? "served from MongoDB cache" : data.source === "stored" ? "stored copy" : `live from ${data.source}`}
+              Data © OpenStreetMap contributors · {data.source === "cache" ? "served from MongoDB cache" : data.source === "stored" ? "saved copy in MongoDB" : `live from ${data.source}`}
               {data.fetched_at && <> · fetched {fmtDateTime(data.fetched_at)}</>}
             </div>
           )}
