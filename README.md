@@ -13,7 +13,7 @@ batches when a pack is scanned, and sends near-expiry stock to the nearest verif
 | **Ethereum (Hardhat)** | `MediTraceRegistry` contract: batch SHA-256 fingerprints and `CustodyTransferred` events | tamper-evident, independently auditable custody |
 
 ## Features
-- Organisation sign-up with licence verification by a regulatory inspector; bcrypt passwords, JWT sessions, role- and org-type-based access.
+- Two-step onboarding: sign up with only name, type, city and an admin account, then submit licence, address and a map location; a regulatory inspector verifies them. bcrypt passwords, JWT sessions, role- and org-type-based access.
 - Medicine catalogue classified by drug schedule (`SCHEDULE_RULE` decides donation eligibility and minimum shelf life).
 - Batch registration: SHA-256 fingerprint written on-chain; duplicate batch numbers are rejected by MySQL **and** by the contract. A QR code is generated for every batch.
 - Custody transfer: signed by the sender's custody wallet; the contract and `sp_transfer_custody` both make sure only a current holder can send, and never more than it holds. Every stock change is written to an append-only audit table by triggers.
@@ -22,7 +22,9 @@ batches when a pack is scanned, and sends near-expiry stock to the nearest verif
 - Reports: 13 SQL and 5 MongoDB reports run from the UI with parameters, shown with their SQL / pipeline, exported to CSV or printed as PDF; scoped to the user's organisation.
 - Waste-risk forecast: a linear trend over each stock line's last 30 days of net sales (from the audit trail) projected to expiry, with risk levels, recommendations and one-click auto-listing of donatable surplus.
 - Prescription OCR (Tesseract + rapidfuzz) suggests the medicines it read and nearby pharmacy stock. Images and text are stored AES-256-GCM encrypted.
-- Role dashboards (Chart.js), a network map (Leaflet), provenance timelines, and the raw on-chain event view.
+- Network map with real nearby hospitals, clinics, pharmacies/chemists, labs/blood banks and NGOs/seva trusts: starts at the browser's location (or any searched place), fetched live from OpenStreetMap (Overpass API), stored in MongoDB `osm_places` (2dsphere) and served with `$geoNear`; each area is cached for 24 h in `osm_fetches` (TTL index).
+- In-browser DB terminal (inspector only): a live MySQL session in `mysql`-client format plus a read-only mongosh-style shell, with one-click buttons for the tamper demo. Server-level commands are blocked and every command is logged to MongoDB `console_log`. Turn off with `MEDITRACE_DEV_CONSOLE=0`.
+- Role dashboards (Chart.js), provenance timelines, and the raw on-chain event view.
 
 ## Run it
 
@@ -65,8 +67,9 @@ Or run `npm run build` once in `frontend/`, and Flask serves the UI on http://lo
 | `karnamed`, `southstar` | distributors | transfer to pharmacies; verify `SP-PCM-2603` (tampered) |
 | `careplus`, `wellcare`, `greencross` | pharmacies | inventory, dispense, expiry alerts, list for donation, ship donations |
 | `seva`, `hope`, `asha` | NGOs / clinics | raise requests, auto-match nearest donors, confirm receipt, prescription OCR |
-| `quickmeds` | pharmacy (pending) | shows the "awaiting verification" lock |
-| `inspector` | regulator | verify organisations, recall batches, resolve counterfeit alerts, network-wide view |
+| `quickmeds` | pharmacy (pending) | details submitted, waiting for the inspector |
+| `newleaf` | pharmacy (step 1 only) | signed up but hasn't submitted licence and location yet |
+| `inspector` | regulator | verify organisations, recall batches, resolve counterfeit alerts, network-wide view, DB terminal |
 
 Public verification: http://localhost:5000/verify/SP-PCM-2601
 

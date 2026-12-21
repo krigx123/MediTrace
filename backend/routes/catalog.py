@@ -14,7 +14,8 @@ bp = Blueprint("catalog", __name__, url_prefix="/api")
 def orgs():
     org_type = request.args.get("type")
     sql = """SELECT org_id, org_name, org_type, licence_no, verification_status, wallet_address, city, state,
-                    contact_email, latitude, longitude, created_at FROM ORGANIZATIONS"""
+                    address, contact_email, latitude, longitude, created_at,
+                    (licence_no IS NOT NULL AND latitude IS NOT NULL) AS details_complete FROM ORGANIZATIONS"""
     params = ()
     if org_type:
         sql += " WHERE org_type = %s"
@@ -35,10 +36,13 @@ def verify_org(org_id):
     status = (request.get_json(silent=True) or {}).get("status")
     if status not in ("VERIFIED", "REJECTED", "PENDING"):
         return jsonify(error="status must be VERIFIED, REJECTED or PENDING"), 400
-    execute("UPDATE ORGANIZATIONS SET verification_status = %s WHERE org_id = %s", (status, org_id))
     org = query("SELECT * FROM ORGANIZATIONS WHERE org_id = %s", (org_id,), one=True)
     if not org:
         return jsonify(error="Organisation not found"), 404
+    if status == "VERIFIED" and (org["licence_no"] is None or org["latitude"] is None):
+        return jsonify(error="This organisation has not submitted its licence and location details yet"), 409
+    execute("UPDATE ORGANIZATIONS SET verification_status = %s WHERE org_id = %s", (status, org_id))
+    org["verification_status"] = status
     sync_org_geo(org)
     return jsonify(org_id=org_id, verification_status=status)
 

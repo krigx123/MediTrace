@@ -36,6 +36,7 @@ services:
       CHAIN_RPC_URL: http://chain:8545
       # first start (and every restart of the in-memory chain) rebuilds the demo data
       MEDITRACE_RESET_ON_START: "1"
+      MEDITRACE_DEV_CONSOLE: "1"   # in-browser DB terminal for inspectors; set "0" to turn it off
     ports: ["5000:5000"]
     depends_on:
       mysql: { condition: service_healthy }

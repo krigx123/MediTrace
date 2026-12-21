@@ -1,16 +1,12 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { api } from "../api";
+import { Link, useNavigate } from "react-router-dom";
+import { api, setToken } from "../api";
+import { useAuth } from "../auth";
 import { Field, rules, useForm } from "../components/ui";
 
 const R = {
   org_name: (v) => (!v || v.trim().length < 3 ? "At least 3 characters" : null),
   org_type: rules.required("Choose a type"),
-  licence_no: (v) => (!/^[A-Za-z0-9/-]{5,40}$/.test(v || "") ? "5-40 characters: letters, digits, '/' or '-'" : null),
-  city: rules.required(), state: rules.required(),
-  contact_email: rules.email,
-  latitude: (v) => (v === "" || isNaN(v) || v < -90 || v > 90 ? "Latitude between -90 and 90" : null),
-  longitude: (v) => (v === "" || isNaN(v) || v < -180 || v > 180 ? "Longitude between -180 and 180" : null),
+  city: (v) => (!v || v.trim().length < 2 ? "Enter your city" : null),
   username: (v) => (!/^[A-Za-z0-9_.]{3,40}$/.test(v || "") ? "3-40 letters, digits, '_' or '.'" : null),
   email: rules.email,
   password: (v) => (!v || v.length < 8 || !/[A-Za-z]/.test(v) || !/\d/.test(v) ? "8+ characters with letters and digits" : null),
@@ -40,51 +36,61 @@ function PasswordMeter({ value }) {
 }
 
 export default function Register() {
-  const [done, setDone] = useState(null);
-  const f = useForm({ org_name: "", org_type: "", licence_no: "", address: "", city: "Bengaluru", state: "Karnataka", contact_email: "",
-    latitude: "12.9716", longitude: "77.5946", username: "", email: "", password: "", confirm: "" }, R);
-  const useMyLocation = () => navigator.geolocation?.getCurrentPosition((p) =>
-    f.setValues((v) => ({ ...v, latitude: p.coords.latitude.toFixed(6), longitude: p.coords.longitude.toFixed(6) })));
+  const nav = useNavigate();
+  const { refresh } = useAuth();
+  const f = useForm({ org_name: "", org_type: "", city: "", username: "", email: "", password: "", confirm: "" }, R);
   const F = (k, label, props = {}) => (
     <Field label={label} error={f.errors[k]}><input value={f.values[k]} onChange={f.set(k)} {...props} /></Field>
   );
+  const submit = f.submit(async (v) => {
+    const r = await api("/auth/register", { method: "POST", body: v });
+    setToken(r.token);
+    await refresh();
+    nav("/verification?new=1");
+  });
   return (
-    <div style={{ maxWidth: 820, margin: "30px auto", padding: 16 }}>
+    <div style={{ maxWidth: 560, margin: "30px auto", padding: 16 }}>
       <div className="brand" style={{ color: "var(--primary)" }}><div className="brand-mark">✚</div>MediTrace</div>
       <div className="card">
-        <h2>Register your organisation</h2>
-        <p className="muted">Your licence number is verified by a regulatory inspector before your organisation can transact. A custody wallet is assigned automatically.</p>
-        {done ? (
-          <div className="alert success">{done.message}<br />Custody wallet: <span className="mono">{done.wallet}</span><br /><Link to="/login">Go to sign in →</Link></div>
-        ) : (
-          <form className="form" noValidate onSubmit={f.submit(async (v) => setDone(await api("/auth/register", { method: "POST", body: v })))}>
-            {f.errors._form && <div className="alert error">{f.errors._form}</div>}
-            <h3>Organisation</h3>
-            <div className="form-row">
-              {F("org_name", "Organisation name")}
-              <Field label="Type" error={f.errors.org_type}>
-                <select value={f.values.org_type} onChange={f.set("org_type")}>
-                  <option value="">Select…</option><option value="MANUFACTURER">Manufacturer</option><option value="DISTRIBUTOR">Distributor</option>
-                  <option value="PHARMACY">Pharmacy</option><option value="NGO_CLINIC">NGO / Charitable clinic</option>
-                </select>
-              </Field>
-              {F("licence_no", "Drug licence / registration no.", { placeholder: "KA-RET-2026-0001" })}
-            </div>
-            <div className="form-row">{F("address", "Address")}{F("city", "City")}{F("state", "State")}{F("contact_email", "Contact e-mail", { type: "email" })}</div>
-            <div className="form-row">
-              {F("latitude", "Latitude", { inputMode: "decimal" })}{F("longitude", "Longitude", { inputMode: "decimal" })}
-              <div style={{ alignSelf: "end" }}><button type="button" className="btn secondary" onClick={useMyLocation}>Use my location</button></div>
-            </div>
-            <h3>Administrator account</h3>
-            <div className="form-row">
-              {F("username", "Username", { autoComplete: "username" })}{F("email", "E-mail", { type: "email" })}
-              <div>{F("password", "Password", { type: "password", autoComplete: "new-password" })}<PasswordMeter value={f.values.password} /></div>
-              {F("confirm", "Confirm password", { type: "password" })}
-            </div>
-            <div className="row"><button className="btn" disabled={f.busy}>{f.busy ? "Submitting…" : "Register"}</button><Link to="/login">Back to sign in</Link></div>
-          </form>
-        )}
+        <Steps current={1} />
+        <h2>Create your organisation account</h2>
+        <p className="muted">Just the basics to get started. You'll add your licence, address and location on the next screen, and an inspector verifies them before you can transact.</p>
+        <form className="form" noValidate onSubmit={submit}>
+          {f.errors._form && <div className="alert error">{f.errors._form}</div>}
+          {F("org_name", "Organisation name", { placeholder: "e.g. GreenLeaf Pharmacy", autoFocus: true })}
+          <div className="form-row">
+            <Field label="Type" error={f.errors.org_type}>
+              <select value={f.values.org_type} onChange={f.set("org_type")}>
+                <option value="">Select…</option><option value="MANUFACTURER">Manufacturer</option><option value="DISTRIBUTOR">Distributor</option>
+                <option value="PHARMACY">Pharmacy / chemist</option><option value="NGO_CLINIC">NGO / charitable clinic</option>
+              </select>
+            </Field>
+            {F("city", "City", { placeholder: "Bengaluru" })}
+          </div>
+          <div className="form-row">
+            {F("username", "Username", { autoComplete: "username" })}
+            {F("email", "E-mail", { type: "email", autoComplete: "email" })}
+          </div>
+          <div className="form-row">
+            <div>{F("password", "Password", { type: "password", autoComplete: "new-password" })}<PasswordMeter value={f.values.password} /></div>
+            {F("confirm", "Confirm password", { type: "password", autoComplete: "new-password" })}
+          </div>
+          <div className="row"><button className="btn" disabled={f.busy}>{f.busy ? "Creating…" : "Create account →"}</button><Link to="/login">I already have an account</Link></div>
+        </form>
       </div>
     </div>
+  );
+}
+
+export function Steps({ current, status }) {
+  const steps = ["Create account", "Verification details", "Inspector review"];
+  return (
+    <ol className="steps">
+      {steps.map((s, i) => {
+        const n = i + 1;
+        const state = n < current ? "done" : n === current ? (status === "REJECTED" ? "bad" : "now") : "todo";
+        return <li key={s} className={`step ${state}`}><span className="step-n">{state === "done" ? "✓" : state === "bad" ? "!" : n}</span>{s}</li>;
+      })}
+    </ol>
   );
 }

@@ -46,7 +46,8 @@ def _load_user_from_token():
     except jwt.PyJWTError:
         return None
     return query("""SELECT u.user_id, u.username, u.email, u.role, u.org_id, u.is_active,
-                           o.org_name, o.org_type, o.verification_status, o.wallet_address AS org_wallet
+                           o.org_name, o.org_type, o.verification_status, o.wallet_address AS org_wallet,
+                           (o.licence_no IS NOT NULL AND o.latitude IS NOT NULL) AS details_complete
                     FROM USER_ACCOUNT u LEFT JOIN ORGANIZATIONS o ON o.org_id = u.org_id
                     WHERE u.user_id = %s""", (int(payload["sub"]),), one=True)
 

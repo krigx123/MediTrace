@@ -1,4 +1,4 @@
-import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, can, useAuth } from "./auth";
 import { useApi } from "./components/ui";
 import Login from "./pages/Login";
@@ -19,6 +19,8 @@ import Organizations from "./pages/Organizations";
 import Audit from "./pages/Audit";
 import Forecast from "./pages/Forecast";
 import Reports from "./pages/Reports";
+import Verification from "./pages/Verification";
+import Terminal from "./pages/Terminal";
 
 const NAV = [
   { section: "Overview" },
@@ -39,6 +41,8 @@ const NAV = [
   { section: "Reports & governance" },
   { to: "/reports", label: "Reports", icon: "▥", feature: "reports" },
   { to: "/organizations", label: "Organisations", icon: "🏛", feature: "orgs" },
+  { to: "/terminal", label: "DB terminal", icon: "⌨", feature: "terminal" },
+  { to: "/verification", label: "Verification", icon: "✔", feature: "verification" },
   { to: "/audit", label: "Stock audit log", icon: "☰", feature: "audit" },
 ];
 
@@ -81,7 +85,11 @@ function Shell({ children }) {
           <div>
             {user.role !== "INSPECTOR" && user.verification_status !== "VERIFIED" && (
               <div className="alert warn" style={{ margin: 0 }}>
-                Your organisation's licence is <b>{user.verification_status.toLowerCase()}</b>. An inspector must verify it before you can register batches or transfer stock.
+                {!user.details_complete
+                  ? <>Finish setting up: add your licence, address and location so an inspector can verify you. <Link to="/verification"><b>Complete verification →</b></Link></>
+                  : user.verification_status === "REJECTED"
+                    ? <>An inspector rejected your details. <Link to="/verification"><b>Review and resubmit →</b></Link></>
+                    : <>Your details are with an inspector for review. Until then you can't register batches or transfer stock. <Link to="/verification">View details</Link></>}
               </div>
             )}
           </div>
@@ -136,6 +144,8 @@ export default function App() {
         <Route path="/donations" element={<Private feature="donations"><Donations /></Private>} />
         <Route path="/prescriptions" element={<Private feature="prescriptions"><Prescriptions /></Private>} />
         <Route path="/counterfeit" element={<Private feature="counterfeit"><Counterfeit /></Private>} />
+        <Route path="/verification" element={<Private><Verification /></Private>} />
+        <Route path="/terminal" element={<Private feature="terminal"><Terminal /></Private>} />
         <Route path="/organizations" element={<Private feature="orgs"><Organizations /></Private>} />
         <Route path="/audit" element={<Private feature="audit"><Audit /></Private>} />
         <Route path="/forecast" element={<Private feature="forecast"><Forecast /></Private>} />

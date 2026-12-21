@@ -104,3 +104,27 @@ def test_forecast_flags_slow_moving_stock(c):
     assert by_batch["SP-CTZ-2601"]["risk"] == "HIGH"          # 1 unit/day, 75 days left
     assert by_batch["SP-PCM-2602"]["risk"] == "LOW"           # fast seller, long shelf life
     assert f["summary"]["units_at_risk"] > 0
+
+
+def test_two_step_registration(c):
+    """Sign up with basics only; the inspector can't verify until licence + location are submitted."""
+    r = c.post("/api/auth/register", json={"org_name": "Two Step Chemists", "org_type": "PHARMACY", "city": "Mysuru",
+                                           "username": "twostep", "email": "twostep@example.org", "password": "Twostep123"})
+    assert r.status_code == 201, r.json
+    org_id, h = r.json["org_id"], {"Authorization": "Bearer " + r.json["token"]}
+    insp = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"username": "inspector", "password": PW}).json["token"]}
+    assert c.post(f"/api/orgs/{org_id}/verification", json={"status": "VERIFIED"}, headers=insp).status_code == 409
+    assert c.post("/api/auth/verification", json={"licence_no": "x"}, headers=h).status_code == 400
+    ok = c.post("/api/auth/verification", headers=h, json={
+        "licence_no": "KA-RET-2026-5150", "address": "12 Sayyaji Rao Road", "city": "Mysuru", "state": "Karnataka",
+        "contact_email": "hello@twostep.example.org", "latitude": 12.3051, "longitude": 76.6551})
+    assert ok.status_code == 200, ok.json
+    assert c.post(f"/api/orgs/{org_id}/verification", json={"status": "VERIFIED"}, headers=insp).status_code == 200
+
+
+def test_console_is_inspector_only_and_blocks_server_commands(c):
+    insp = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"username": "inspector", "password": PW}).json["token"]}
+    pharm = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"username": "careplus", "password": PW}).json["token"]}
+    assert c.post("/api/console/sql", json={"sql": "SELECT 1;"}, headers=pharm).status_code == 403
+    out = c.post("/api/console/sql", json={"sql": "SELECT 1 AS one; DROP DATABASE meditrace;"}, headers=insp).json["blocks"]
+    assert "1 row in set" in out[0]["text"] and out[1]["kind"] == "error"

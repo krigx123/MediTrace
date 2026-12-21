@@ -146,11 +146,20 @@ def run():
     at_day(-60, 10)
     org_ids = {}
     for name, typ, lic, city, lat, lng, user in ORGS:
+        # Step 1: basic sign-up (name, type, city, admin account)
         r = api.call("post", "/api/auth/register", json={
-            "org_name": name, "org_type": typ, "licence_no": lic, "address": city, "city": "Bengaluru",
-            "state": "Karnataka", "contact_email": f"{user}@example.org", "latitude": lat, "longitude": lng,
+            "org_name": name, "org_type": typ, "city": "Bengaluru",
             "username": user, "email": f"admin@{user}.example.org", "password": PW})
         org_ids[user] = r["org_id"]
+        api.tokens[user] = r["token"]
+        # Step 2: verification details submitted after the account exists
+        api.call("post", "/api/auth/verification", user=user, json={
+            "licence_no": lic, "address": city.split(",")[0].strip(), "city": "Bengaluru", "state": "Karnataka",
+            "contact_email": f"{user}@example.org", "latitude": lat, "longitude": lng})
+    # One organisation that has only done step 1 (shows "details missing" in the inspector's queue)
+    r = api.call("post", "/api/auth/register", json={
+        "org_name": "NewLeaf Chemists", "org_type": "PHARMACY", "city": "Bengaluru",
+        "username": "newleaf", "email": "admin@newleaf.example.org", "password": PW})
     print(f"  {len(org_ids)} organisations registered")
 
     # Regulator inspector (no organisation) - created directly: inspectors are not self-registered
@@ -159,7 +168,7 @@ def run():
         cur.execute("INSERT INTO USER_ACCOUNT (org_id, username, email, password_hash, role) VALUES (NULL,%s,%s,%s,'INSPECTOR')",
                     ("inspector", "inspector@cdsco.example.gov.in", hash_password(PW)))
     for user, oid in org_ids.items():
-        if user != "quickmeds":
+        if user not in ("quickmeds",):
             api.call("post", f"/api/orgs/{oid}/verification", user="inspector", json={"status": "VERIFIED"})
     api.call("post", "/api/auth/users", user="careplus",
              json={"username": "careplus_staff", "email": "staff@careplus.example.org", "password": PW, "role": "STAFF"})
@@ -259,4 +268,4 @@ def run():
     print("  prescription OCR:", r.status_code, [e["matched_name"] for e in (r.json or {}).get("extracted_medicines", [])])
     db.SIMULATED_NOW = None
     root.close()
-    print(f"Seed complete. Log in with any of: {', '.join(list(org_ids) + ['inspector'])} / password {PW}")
+    print(f"Seed complete. Log in with any of: {', '.join(list(org_ids) + ['newleaf', 'inspector'])} / password {PW}")

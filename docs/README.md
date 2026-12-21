@@ -40,6 +40,9 @@ The final schema is the one in `database/mysql/01_schema.sql`. Compared with the
 - **ORGANIZATIONS**: adds `wallet_address` (the custody wallet used on-chain). Location stays as latitude/longitude and is mirrored to MongoDB.
 - **BATCH**: adds `registered_by` (R5 *registers*). **REDISTRIBUTION**: adds `transfer_id` (R18, 1:1 with the shipment).
 
+- `ORGANIZATIONS.licence_no` is now `NULL UNIQUE`: it is filled in at step 2 of onboarding (MySQL allows several NULLs under a UNIQUE key). Inspectors cannot verify an organisation until licence and location are present.
+- New MongoDB collections: `osm_places` (real OpenStreetMap facilities, 2dsphere), `osm_fetches` (24 h TTL cache of fetched areas) and `console_log` (audit of DB-terminal commands).
+
 ## Rebuild
 ```bash
 python manage.py reset                                   # from backend/: fresh data

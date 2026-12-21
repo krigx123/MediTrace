@@ -58,6 +58,8 @@ export function can(user, feature) {
     prescriptions: ["PHARMACY", "NGO_CLINIC", "INSPECTOR"],
     counterfeit: ["MANUFACTURER", "DISTRIBUTOR", "PHARMACY", "NGO_CLINIC", "INSPECTOR"],
     orgs: ["INSPECTOR"],
+    terminal: ["INSPECTOR"],
+    verification: ["MANUFACTURER", "DISTRIBUTOR", "PHARMACY", "NGO_CLINIC"],
     audit: ["MANUFACTURER", "DISTRIBUTOR", "PHARMACY", "NGO_CLINIC", "INSPECTOR"],
     forecast: ["PHARMACY", "NGO_CLINIC", "INSPECTOR"],
     reports: ["MANUFACTURER", "DISTRIBUTOR", "PHARMACY", "NGO_CLINIC", "INSPECTOR"],

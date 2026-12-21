@@ -20,7 +20,7 @@ CREATE TABLE ORGANIZATIONS (
   org_id               INT AUTO_INCREMENT PRIMARY KEY,
   org_name             VARCHAR(120) NOT NULL,
   org_type             ENUM('MANUFACTURER','DISTRIBUTOR','PHARMACY','NGO_CLINIC') NOT NULL,
-  licence_no           VARCHAR(40)  NOT NULL UNIQUE,
+  licence_no           VARCHAR(40)  NULL UNIQUE,      -- NULL until the org submits its verification details
   verification_status  ENUM('PENDING','VERIFIED','REJECTED') NOT NULL DEFAULT 'PENDING',
   wallet_address       CHAR(42)     UNIQUE,          -- custody wallet used on-chain
   address              VARCHAR(255),
