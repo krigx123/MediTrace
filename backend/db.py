@@ -9,6 +9,7 @@ import pymysql
 import pymysql.cursors
 from flask import g
 from gridfs import GridFS
+from pymongo.errors import OperationFailure
 from pymongo import ASCENDING, DESCENDING, GEOSPHERE, MongoClient
 
 import config
@@ -81,6 +82,19 @@ def gridfs():
 
 
 def ensure_mongo_indexes():
+    try:
+        _create_mongo_indexes()
+    except OperationFailure as e:
+        if e.code != 14031:  # OutOfDiskSpace
+            raise
+        # MongoDB refuses to build indexes with under 500 MB free disk, which small hosted volumes
+        # (e.g. Railway's trial 0.5 GB) never have. Our collections are tiny, so lower the limit to 50 MB.
+        print("MongoDB: little free disk; lowering indexBuildMinAvailableDiskSpaceMB to 50 and retrying", flush=True)
+        mongo().client.admin.command({"setParameter": 1, "indexBuildMinAvailableDiskSpaceMB": 50})
+        _create_mongo_indexes()
+
+
+def _create_mongo_indexes():
     db = mongo()
     db.scan_logs.create_index([("batch_no", ASCENDING), ("scanned_at", DESCENDING)])
     db.scan_logs.create_index([("result", ASCENDING), ("scanned_at", DESCENDING)])
