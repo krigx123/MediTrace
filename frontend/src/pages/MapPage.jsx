@@ -21,13 +21,22 @@ const orgIcon = (type) => L.divIcon({
 });
 const youIcon = L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [11, 11], html: '<div class="you-pin"></div>' });
 
-function Controller({ origin, radius, focus, onMoved }) {
+// Frames the search circle: on every new origin / radius and whenever the recenter button is pressed.
+function Controller({ origin, radius, focus, recenter, onMoved }) {
   const map = useMap();
+  const frame = useCallback((animate) => {
+    map.stop();                 // cancel any running fly / zoom animation so it can't pull the view back
+    map.invalidateSize();
+    const bounds = L.latLng(origin.lat, origin.lng).toBounds(radius * 2000);
+    map.flyToBounds(bounds, { padding: [24, 24], duration: animate ? 0.8 : 0, animate });
+  }, [map, origin, radius]);
+  useEffect(() => { frame(true); }, [frame]);
+  useEffect(() => { if (recenter) frame(true); }, [recenter]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const zoom = radius <= 1 ? 15 : radius <= 2 ? 14 : radius <= 5 ? 13 : 12;
-    map.setView([origin.lat, origin.lng], zoom);
-  }, [origin, radius, map]);
-  useEffect(() => { if (focus) map.flyTo([focus.lat, focus.lng], Math.max(map.getZoom(), 16), { duration: 0.6 }); }, [focus, map]);
+    if (!focus) return;
+    map.stop();
+    map.flyTo([focus.lat, focus.lng], Math.max(map.getZoom(), 16), { duration: 0.6 });
+  }, [focus, map]);
   useMapEvents({ moveend: () => onMoved(map.getCenter()) });
   return null;
 }
@@ -45,6 +54,7 @@ export default function MapPage() {
   const [filter, setFilter] = useState("");
   const [focus, setFocus] = useState(null);
   const [moved, setMoved] = useState(null);
+  const [recenter, setRecenter] = useState(0);
   const markers = useRef({});
 
   // 1. Start from the user's own location (falls back to Bengaluru if permission is denied)
@@ -59,12 +69,17 @@ export default function MapPage() {
   useEffect(() => { locate(); }, [locate]);
 
   // 2. Fetch real places around the origin (server fetches from OpenStreetMap and caches in MongoDB)
+  // Only the answer to the latest request is shown: an older, slower answer (e.g. for the previous city)
+  // must not overwrite the new one.
+  const reqId = useRef(0);
   const load = useCallback(async (o, r, refresh = false) => {
-    setBusy(true); setErr("");
+    const id = ++reqId.current;
+    setBusy(true); setErr(""); setData((d) => (refresh ? d : null));
     try {
-      setData(await api(`/places/nearby?lat=${o.lat.toFixed(6)}&lng=${o.lng.toFixed(6)}&radius_km=${r}${refresh ? "&refresh=1" : ""}`));
-    } catch (e) { setErr(e.message); }
-    finally { setBusy(false); setMoved(null); }
+      const res = await api(`/places/nearby?lat=${o.lat.toFixed(6)}&lng=${o.lng.toFixed(6)}&radius_km=${r}${refresh ? "&refresh=1" : ""}`);
+      if (id === reqId.current) setData(res);
+    } catch (e) { if (id === reqId.current) setErr(e.message); }
+    finally { if (id === reqId.current) { setBusy(false); setMoved(null); } }
   }, []);
   useEffect(() => { if (origin) load(origin, radius); }, [origin, radius, load]);
   // Saved places are shown at once while the server refreshes the area; reload quietly afterwards.
@@ -74,7 +89,11 @@ export default function MapPage() {
     if (!data?.refreshing || polls.current >= 3 || !origin) return undefined;
     const t = setTimeout(async () => {
       polls.current += 1;
-      try { setData(await api(`/places/nearby?lat=${origin.lat.toFixed(6)}&lng=${origin.lng.toFixed(6)}&radius_km=${radius}`)); } catch { /* keep what we have */ }
+      const id = reqId.current;
+      try {
+        const res = await api(`/places/nearby?lat=${origin.lat.toFixed(6)}&lng=${origin.lng.toFixed(6)}&radius_km=${radius}`);
+        if (id === reqId.current) setData(res);
+      } catch { /* keep what we have */ }
     }, 15000);
     return () => clearTimeout(t);
   }, [data, origin, radius]);
@@ -85,7 +104,10 @@ export default function MapPage() {
     const t = setTimeout(async () => { try { setSuggest(await api(`/places/geocode?q=${encodeURIComponent(q)}`)); } catch { setSuggest([]); } }, 450);
     return () => clearTimeout(t);
   }, [q]);
-  const go = (s) => { setOrigin({ lat: s.lat, lng: s.lng, label: s.label.split(",").slice(0, 2).join(",") }); setSuggest([]); setQ(""); };
+  const go = (s) => {
+    setOrigin({ lat: +s.lat, lng: +s.lng, label: s.label.split(",").slice(0, 2).join(","), t: Date.now() });
+    setSuggest([]); setQ(""); setFocus(null); setMoved(null);
+  };
 
   const places = useMemo(() => (data?.places || []).filter((p) => show[p.category]
     && (!filter || `${p.name} ${p.address || ""}`.toLowerCase().includes(filter.toLowerCase()))), [data, show, filter]);
@@ -98,7 +120,8 @@ export default function MapPage() {
 
       <div className="card map-toolbar">
         <div className="map-search">
-          <input placeholder="Search any place: area, city, landmark…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input placeholder="Search any place: area, city, landmark…" value={q} onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && suggest.length) { e.preventDefault(); go(suggest[0]); } if (e.key === "Escape") setSuggest([]); }} />
           {suggest.length > 0 && (
             <div className="suggest">{suggest.map((s) => <button key={`${s.lat},${s.lng}`} onClick={() => go(s)}>{s.label}</button>)}</div>
           )}
@@ -132,11 +155,21 @@ export default function MapPage() {
         : <div className="alert warn">OpenStreetMap's public servers are busy and nothing is saved for this area yet. Press ↻ Refresh in a couple of minutes.{data.error && <span className="small muted"> ({data.error})</span>}</div>)}
       <div className="map-layout">
         <div className="map big">
+          {origin && (
+            <button className="map-recenter" title={`Recenter on ${origin.label}`} aria-label="Recenter map"
+              onClick={() => { setRecenter((n) => n + 1); setMoved(null); }}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              </svg>
+            </button>
+          )}
+          {origin && <div className="map-origin">◎ {origin.label} · {radius} km radius</div>}
           {busy && <div className="map-busy"><span className="spinner" /> Fetching real places from OpenStreetMap…</div>}
           {origin && (
             <MapContainer center={[origin.lat, origin.lng]} zoom={13} style={{ height: "100%", width: "100%" }}>
               <BaseTiles />
-              <Controller origin={origin} radius={radius} focus={focus} onMoved={(c) => {
+              <Controller origin={origin} radius={radius} focus={focus} recenter={recenter} onMoved={(c) => {
                 if (Math.abs(c.lat - origin.lat) + Math.abs(c.lng - origin.lng) > 0.004) setMoved(c);
               }} />
               <Circle center={[origin.lat, origin.lng]} radius={radius * 1000} pathOptions={{ color: "#175cd3", weight: 1.5, fillOpacity: 0.04, dashArray: "6 6" }} />

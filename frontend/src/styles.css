@@ -179,3 +179,6 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .preset.danger { border-left: 3px solid var(--danger); }
 .preset:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 1100px) { .term-layout { grid-template-columns: 1fr; } .term-side { position: static; max-height: none; } }
+.map-recenter { position: absolute; z-index: 1000; top: 84px; left: 10px; width: 34px; height: 34px; display: grid; place-items: center; background: #fff; color: #175cd3; border: 2px solid rgba(0,0,0,.2); border-radius: 4px; background-clip: padding-box; cursor: pointer; }
+.map-recenter:hover { background: #f4f4f4; }
+.map-origin { position: absolute; z-index: 999; bottom: 10px; left: 10px; background: rgba(255,255,255,.95); padding: 4px 10px; border-radius: 999px; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.2); max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
