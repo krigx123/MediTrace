@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { api } from "../api";
 import { useAuth } from "../auth";
 import { Field, rules, useForm } from "../components/ui";
 
-const DEMO = ["sunrise", "karnamed", "careplus", "seva", "inspector"];
 
 export default function Login() {
   const { user, login } = useAuth();
@@ -11,6 +11,8 @@ export default function Login() {
   const loc = useLocation();
   const f = useForm({ username: "", password: "" }, { username: rules.required("Enter your username"), password: rules.required("Enter your password") });
   const [show, setShow] = useState(false);
+  const [demo, setDemo] = useState(null);
+  useEffect(() => { api("/public-config").then(setDemo).catch(() => setDemo(null)); }, []);
   if (user) return <Navigate to={loc.state?.from || "/dashboard"} replace />;
   return (
     <div className="auth-page">
@@ -41,13 +43,15 @@ export default function Login() {
             <button className="btn" disabled={f.busy}>{f.busy ? "Signing in…" : "Sign in"}</button>
           </form>
           <p className="muted small">New organisation? <Link to="/register">Register for licence verification</Link></p>
-          <div className="alert info small" style={{ marginTop: 12 }}>
-            Demo accounts (password <b>Meditrace@123</b>):<br />
-            {DEMO.map((d) => (
-              <button key={d} className="btn secondary sm" style={{ margin: "4px 4px 0 0" }}
-                onClick={() => f.setValues({ username: d, password: "Meditrace@123" })}>{d}</button>
-            ))}
-          </div>
+          {demo?.demo_accounts?.length > 0 && (
+            <div className="alert info small" style={{ marginTop: 12 }}>
+              Demo accounts (password <b>{demo.demo_password}</b>):<br />
+              {demo.demo_accounts.map((d) => (
+                <button key={d} type="button" className="btn secondary sm" style={{ margin: "4px 4px 0 0" }}
+                  onClick={() => f.setValues({ username: d, password: demo.demo_password })}>{d}</button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </div>

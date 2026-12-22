@@ -45,6 +45,19 @@ def split_sql(text):
     return stmts
 
 
+def with_configured_passwords(sql):
+    """06_roles.sql holds development passwords. Use the configured app password instead, and when it has been
+    changed (a deployment), give the two read-only demo accounts MYSQL_RO_PASSWORD or a random one."""
+    import secrets
+    esc = lambda p: p.replace("\\", "\\\\").replace("'", "''")  # noqa: E731
+    app_pw = config.MYSQL["password"]
+    sql = sql.replace("IDENTIFIED BY 'meditrace_app_pw'", f"IDENTIFIED BY '{esc(app_pw)}'")
+    for literal in ("inspector_pw", "pharmacy_pw"):
+        ro = config.MYSQL_RO_PASSWORD or (literal if app_pw == "meditrace_app_pw" else secrets.token_urlsafe(18))
+        sql = sql.replace(f"IDENTIFIED BY '{literal}'", f"IDENTIFIED BY '{esc(ro)}'")
+    return sql
+
+
 def init_db():
     try:
         conn = pymysql.connect(host=config.MYSQL["host"], port=config.MYSQL["port"], user=config.MYSQL_ROOT_USER,
@@ -56,7 +69,10 @@ def init_db():
         sys.exit(f"Cannot reach MySQL at {config.MYSQL['host']}:{config.MYSQL['port']}: {e.args[-1]}")
     for name in sorted(f for f in os.listdir(SQL_DIR) if re.match(r"^0\d_.*\.sql$", f)):
         with open(os.path.join(SQL_DIR, name)) as fh:
-            for stmt in split_sql(fh.read()):
+            text = fh.read()
+        if name.startswith("06_roles"):
+            text = with_configured_passwords(text)
+        for stmt in split_sql(text):
                 with conn.cursor() as cur:
                     cur.execute(stmt)
         print("  applied", name)

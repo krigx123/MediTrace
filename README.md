@@ -74,6 +74,9 @@ Or run `npm run build` once in `frontend/`, and Flask serves the UI on http://lo
 
 Public verification: http://localhost:5000/verify/SP-PCM-2601
 
+## Deploy
+Step-by-step Railway deployment (MySQL, MongoDB, chain node and app in one project): [docs/DEPLOY_RAILWAY.md](docs/DEPLOY_RAILWAY.md).
+
 ## Tests
 With the stack running and freshly seeded (`python manage.py reset`):
 ```bash

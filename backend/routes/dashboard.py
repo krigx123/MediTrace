@@ -24,6 +24,18 @@ def health():
     return jsonify(out)
 
 
+@bp.get("/public-config")
+def public_config():
+    """What the login page may show. The inspector is listed only when it shares the demo password."""
+    import config
+    if not config.SHOW_DEMO_LOGINS:
+        return jsonify(demo_accounts=[], demo_password=None)
+    accounts = ["sunrise", "karnamed", "careplus", "seva"]
+    if config.INSPECTOR_PASSWORD == config.DEMO_PASSWORD:
+        accounts.append("inspector")
+    return jsonify(demo_accounts=accounts, demo_password=config.DEMO_PASSWORD)
+
+
 @bp.get("/dashboard")
 @login_required(verified=False)
 def dashboard():

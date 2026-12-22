@@ -16,7 +16,7 @@ import config
 from app import app
 
 T = date.today()
-PW = "Meditrace@123"
+PW = config.DEMO_PASSWORD
 
 ORGS = [
     # name, type, licence, city, lat, lng, admin username
@@ -104,7 +104,8 @@ class Client:
 
     def login(self, username):
         if username not in self.tokens:
-            r = self.c.post("/api/auth/login", json={"username": username, "password": PW})
+            pw = config.INSPECTOR_PASSWORD if username == "inspector" else PW
+            r = self.c.post("/api/auth/login", json={"username": username, "password": pw})
             assert r.status_code == 200, r.json
             self.tokens[username] = r.json["token"]
         return {"Authorization": "Bearer " + self.tokens[username]}
@@ -166,7 +167,7 @@ def run():
     from security import hash_password
     with root.cursor() as cur:
         cur.execute("INSERT INTO USER_ACCOUNT (org_id, username, email, password_hash, role) VALUES (NULL,%s,%s,%s,'INSPECTOR')",
-                    ("inspector", "inspector@cdsco.example.gov.in", hash_password(PW)))
+                    ("inspector", "inspector@cdsco.example.gov.in", hash_password(config.INSPECTOR_PASSWORD)))
     for user, oid in org_ids.items():
         if user not in ("quickmeds",):
             api.call("post", f"/api/orgs/{oid}/verification", user="inspector", json={"status": "VERIFIED"})
@@ -286,4 +287,6 @@ def run():
     print("  review queue: 3 waiting, 1 rejected, 1 with details missing")
     db.SIMULATED_NOW = None
     root.close()
-    print(f"Seed complete. Log in with any of: {', '.join(list(org_ids) + ['newleaf', 'inspector'])} / password {PW}")
+    shown = PW if config.SHOW_DEMO_LOGINS else "(DEMO_PASSWORD)"
+    print(f"Seed complete. Log in with any of: {', '.join(list(org_ids) + ['newleaf'])} / password {shown}; inspector / "
+          + ("same password" if config.INSPECTOR_PASSWORD == PW else "INSPECTOR_PASSWORD"))

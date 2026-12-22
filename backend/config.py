@@ -37,3 +37,11 @@ AES_KEY_HEX = _env("AES_KEY_HEX", "6d656469747261636564657661657332353663686f6f7
 CORS_ORIGINS = _env("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 MAX_UPLOAD_MB = int(_env("MAX_UPLOAD_MB", "5"))
 STATE_FILE = _env("STATE_FILE", os.path.join(os.path.dirname(__file__), "chain_state.json"))
+
+# Demo accounts created by `manage.py seed`. For a public deployment set INSPECTOR_PASSWORD to a secret:
+# the inspector can open the DB terminal. SHOW_DEMO_LOGINS=0 hides the demo buttons on the login page.
+DEMO_PASSWORD = _env("DEMO_PASSWORD", "Meditrace@123")
+INSPECTOR_PASSWORD = _env("INSPECTOR_PASSWORD", DEMO_PASSWORD)
+SHOW_DEMO_LOGINS = _env("SHOW_DEMO_LOGINS", "1").lower() not in ("0", "false", "no", "off")
+# Passwords of the two read-only demo MySQL accounts created by 06_roles.sql
+MYSQL_RO_PASSWORD = _env("MYSQL_RO_PASSWORD")
