@@ -51,7 +51,7 @@ function Body({ org, reload, isAdmin }) {
     <div className="card">
       <Steps current={step} status={org.verification_status} />
       {org.verification_status === "VERIFIED" && <div className="alert success">Verified. Your organisation can register batches, transfer and receive stock.</div>}
-      {org.verification_status === "REJECTED" && <div className="alert error">An inspector rejected these details. Correct them and submit again to go back into the review queue.</div>}
+      {org.verification_status === "REJECTED" && <div className="alert error">An inspector rejected these details{org.review_note ? <>: <b>“{org.review_note}”</b></> : "."} Correct them and submit again to go back into the review queue.</div>}
       {org.verification_status === "PENDING" && complete && !editing && <div className="alert warn">Submitted. Waiting for an inspector to check your licence. You can still edit the details until then.</div>}
       {!isAdmin && <div className="alert warn">Only your organisation's admin can change these details.</div>}
 
@@ -61,7 +61,7 @@ function Body({ org, reload, isAdmin }) {
           <>
             <div className="grid g2" style={{ marginTop: 12 }}>
               <Info label="Organisation" value={<><b>{org.org_name}</b> · {org.org_type.replace("_", " / ")}</>} />
-              <Info label="Status" value={<Status value={org.verification_status} />} />
+              <Info label="Status" value={<><Status value={org.verification_status} />{org.details_submitted_at && <span className="small muted"> · submitted {new Date(org.details_submitted_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span>}</>} />
               <Info label="Licence / registration no." value={<span className="mono">{org.licence_no || "—"}</span>} />
               <Info label="Contact e-mail" value={org.contact_email || "—"} />
               <Info label="Address" value={[org.address, org.city, org.state].filter(Boolean).join(", ") || "—"} />

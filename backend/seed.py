@@ -266,6 +266,24 @@ def run():
                    data={"image": (prescription_image(), "prescription.png", "image/png")},
                    content_type="multipart/form-data")
     print("  prescription OCR:", r.status_code, [e["matched_name"] for e in (r.json or {}).get("extracted_medicines", [])])
+    # Recent sign-ups for the inspector's review queue (oldest submission = highest priority)
+    for days, hour, (name, typ, lic, area, lat, lng, user) in (
+            (-3, 16, ("FastRx Pharma", "PHARMACY", "KA-RET-2026-8120", "Banashankari", 12.9255, 77.5468, "fastrx")),
+            (-2, 11, ("Jeevan Seva Trust Clinic", "NGO_CLINIC", "NGO-KA-12A-2026-311", "Yelahanka", 13.1007, 77.5963, "jeevan")),
+            (-1, 15, ("CityCare Chemists", "PHARMACY", "KA-RET-2026-9031", "Indiranagar", 12.9784, 77.6408, "citycare"))):
+        at_day(days, hour)
+        r = api.call("post", "/api/auth/register", json={
+            "org_name": name, "org_type": typ, "city": "Bengaluru",
+            "username": user, "email": f"admin@{user}.example.org", "password": PW})
+        api.tokens[user] = r["token"]
+        api.call("post", "/api/auth/verification", user=user, json={
+            "licence_no": lic, "address": area, "city": "Bengaluru", "state": "Karnataka",
+            "contact_email": f"{user}@example.org", "latitude": lat, "longitude": lng})
+        org_ids[user] = r["org_id"]
+    at_day(-1, 18)
+    api.call("post", f"/api/orgs/{org_ids['fastrx']}/verification", user="inspector",
+             json={"status": "REJECTED", "note": "Licence number does not match the state drug controller register"})
+    print("  review queue: 3 waiting, 1 rejected, 1 with details missing")
     db.SIMULATED_NOW = None
     root.close()
     print(f"Seed complete. Log in with any of: {', '.join(list(org_ids) + ['newleaf', 'inspector'])} / password {PW}")

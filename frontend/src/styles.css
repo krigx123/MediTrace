@@ -182,3 +182,39 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .map-recenter { position: absolute; z-index: 1000; top: 84px; left: 10px; width: 34px; height: 34px; display: grid; place-items: center; background: #fff; color: #175cd3; border: 2px solid rgba(0,0,0,.2); border-radius: 4px; background-clip: padding-box; cursor: pointer; }
 .map-recenter:hover { background: #f4f4f4; }
 .map-origin { position: absolute; z-index: 999; bottom: 10px; left: 10px; background: rgba(255,255,255,.95); padding: 4px 10px; border-radius: 999px; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.2); max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- inspector review queue ---------- */
+.nav-badge { margin-left: auto; background: #f04438; color: #fff; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; }
+.bell-wrap { position: relative; }
+.bell { position: relative; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.bell:hover { background: var(--surface-2); }
+.bell.ring svg { animation: ring 2.4s ease-in-out infinite; transform-origin: 50% 10%; color: var(--primary); }
+@keyframes ring { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(14deg); } 80% { transform: rotate(-12deg); } 85% { transform: rotate(8deg); } 90% { transform: rotate(-6deg); } }
+.bell-count { position: absolute; top: -4px; right: -4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--muted); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--bg); }
+.bell-count.new { background: #f04438; }
+.bell-menu { position: absolute; right: 0; top: 48px; width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 16px 40px rgba(16,24,40,.18); z-index: 2000; overflow: hidden; }
+.bell-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.bell-item { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); color: inherit; text-decoration: none; }
+.bell-item:hover { background: var(--surface-2); }
+.bell-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bell-rank { font-weight: 800; font-size: 12px; padding: 3px 7px; border-radius: 6px; }
+.bell-foot { padding: 8px 14px; background: var(--surface-2); }
+.bell-all { display: block; text-align: center; padding: 10px; font-weight: 600; border-top: 1px solid var(--border); }
+.bell-toast { display: block; color: inherit; text-decoration: none; }
+.linklike { background: none; border: 0; color: var(--primary); cursor: pointer; padding: 0; font-weight: 600; }
+.queue-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.queue-tab { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font: inherit; color: var(--muted); }
+.queue-tab .queue-n { font-size: 20px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.queue-tab.on { border-color: var(--primary); background: var(--primary-50); color: var(--text); box-shadow: inset 0 0 0 1px var(--primary); }
+.queue-tab.info .queue-n { color: var(--info); } .queue-tab.warn .queue-n { color: var(--warn); }
+.queue-tab.danger .queue-n { color: var(--danger); } .queue-tab.ok .queue-n { color: var(--ok); }
+.prio { display: inline-flex; flex-direction: column; align-items: center; font-weight: 800; padding: 4px 8px; border-radius: 8px; line-height: 1.1; min-width: 54px; }
+.prio small { font-weight: 600; font-size: 11px; white-space: nowrap; }
+tr.row-review td { background: #f5f8ff; }
+tr.row-review td:first-child { box-shadow: inset 3px 0 0 var(--info); }
+tr.row-focus td { animation: focusflash 2.5s ease-out; }
+@keyframes focusflash { 0%, 40% { background: #fff4c2; } 100% { background: inherit; } }
+.reject-box { display: flex; flex-direction: column; gap: 6px; min-width: 230px; }
+.filter-bar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.filter-bar input { flex: 1 1 260px; width: auto; }
+.filter-bar select { flex: 0 0 200px; width: 200px; }

@@ -9,18 +9,52 @@ from validation import RE_ATC, V
 bp = Blueprint("catalog", __name__, url_prefix="/api")
 
 
+# Review queue order for inspectors: 1 = details submitted and waiting (oldest first),
+# 2 = signed up but details missing, 3 = rejected, 4 = verified.
+ORG_PRIORITY_SQL = """CASE
+    WHEN verification_status = 'PENDING' AND licence_no IS NOT NULL AND latitude IS NOT NULL THEN 1
+    WHEN verification_status = 'PENDING' THEN 2
+    WHEN verification_status = 'REJECTED' THEN 3
+    ELSE 4 END"""
+
+
 @bp.get("/orgs")
 @login_required(verified=False)
 def orgs():
     org_type = request.args.get("type")
-    sql = """SELECT org_id, org_name, org_type, licence_no, verification_status, wallet_address, city, state,
-                    address, contact_email, latitude, longitude, created_at,
-                    (licence_no IS NOT NULL AND latitude IS NOT NULL) AS details_complete FROM ORGANIZATIONS"""
+    sql = f"""SELECT org_id, org_name, org_type, licence_no, verification_status, wallet_address, address, city, state,
+                    contact_email, latitude, longitude, created_at, details_submitted_at, reviewed_at, review_note,
+                    (licence_no IS NOT NULL AND latitude IS NOT NULL) AS details_complete,
+                    {ORG_PRIORITY_SQL} AS priority,
+                    TIMESTAMPDIFF(HOUR, COALESCE(details_submitted_at, created_at), NOW()) AS waiting_hours
+             FROM ORGANIZATIONS"""
     params = ()
     if org_type:
         sql += " WHERE org_type = %s"
         params = (org_type,)
-    return jsonify(query(sql + " ORDER BY org_type, org_name", params))
+    sql += " ORDER BY priority, COALESCE(details_submitted_at, created_at) ASC, org_name"
+    rows = query(sql, params)
+    queue = 0
+    for r in rows:   # position in the review queue (1 = review first)
+        if r["priority"] == 1:
+            queue += 1
+            r["queue_position"] = queue
+    return jsonify(rows)
+
+
+@bp.get("/orgs/review-summary")
+@inspector_only
+def review_summary():
+    """For the inspector's notification bell: organisations waiting for a decision."""
+    waiting = query("""SELECT org_id, org_name, org_type, city, details_submitted_at,
+                              TIMESTAMPDIFF(HOUR, details_submitted_at, NOW()) AS waiting_hours
+                       FROM ORGANIZATIONS
+                       WHERE verification_status = 'PENDING' AND licence_no IS NOT NULL AND latitude IS NOT NULL
+                       ORDER BY details_submitted_at ASC""")
+    incomplete = query("""SELECT COUNT(*) AS n FROM ORGANIZATIONS
+                          WHERE verification_status = 'PENDING' AND (licence_no IS NULL OR latitude IS NULL)""", one=True)["n"]
+    return jsonify(waiting=waiting, ready=len(waiting), incomplete=incomplete,
+                   latest_submitted_at=max((w["details_submitted_at"] for w in waiting if w["details_submitted_at"]), default=None))
 
 
 @bp.get("/orgs/map")
@@ -33,7 +67,9 @@ def org_map():
 @bp.post("/orgs/<int:org_id>/verification")
 @inspector_only
 def verify_org(org_id):
-    status = (request.get_json(silent=True) or {}).get("status")
+    body = request.get_json(silent=True) or {}
+    status = body.get("status")
+    note = (body.get("note") or "").strip()[:255] or None
     if status not in ("VERIFIED", "REJECTED", "PENDING"):
         return jsonify(error="status must be VERIFIED, REJECTED or PENDING"), 400
     org = query("SELECT * FROM ORGANIZATIONS WHERE org_id = %s", (org_id,), one=True)
@@ -41,7 +77,11 @@ def verify_org(org_id):
         return jsonify(error="Organisation not found"), 404
     if status == "VERIFIED" and (org["licence_no"] is None or org["latitude"] is None):
         return jsonify(error="This organisation has not submitted its licence and location details yet"), 409
-    execute("UPDATE ORGANIZATIONS SET verification_status = %s WHERE org_id = %s", (status, org_id))
+    if status == "REJECTED" and not note:
+        return jsonify(error="Give a reason so the organisation knows what to fix", fields={"note": "Required"}), 400
+    execute("""UPDATE ORGANIZATIONS SET verification_status = %s, review_note = %s,
+                      reviewed_at = IF(%s = 'PENDING', reviewed_at, NOW()) WHERE org_id = %s""",
+            (status, note, status, org_id))
     org["verification_status"] = status
     sync_org_geo(org)
     return jsonify(org_id=org_id, verification_status=status)

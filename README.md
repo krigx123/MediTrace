@@ -69,7 +69,8 @@ Or run `npm run build` once in `frontend/`, and Flask serves the UI on http://lo
 | `seva`, `hope`, `asha` | NGOs / clinics | raise requests, auto-match nearest donors, confirm receipt, prescription OCR |
 | `quickmeds` | pharmacy (pending) | details submitted, waiting for the inspector |
 | `newleaf` | pharmacy (step 1 only) | signed up but hasn't submitted licence and location yet |
-| `inspector` | regulator | verify organisations, recall batches, resolve counterfeit alerts, network-wide view, DB terminal |
+| `fastrx`, `jeevan`, `citycare` | recent sign-ups | review queue: one rejected (with reason), two waiting |
+| `inspector` | regulator | notification bell + review queue (oldest request first), verify organisations, recall batches, resolve counterfeit alerts, network-wide view, DB terminal |
 
 Public verification: http://localhost:5000/verify/SP-PCM-2601
 

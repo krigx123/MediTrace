@@ -30,6 +30,9 @@ CREATE TABLE ORGANIZATIONS (
   latitude             DECIMAL(9,6),
   longitude            DECIMAL(9,6),
   created_at           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  details_submitted_at DATETIME     NULL,             -- step 2 of onboarding done: queued for inspector review
+  reviewed_at          DATETIME     NULL,             -- last VERIFIED / REJECTED decision
+  review_note          VARCHAR(255) NULL,             -- inspector's reason (e.g. why it was rejected)
   CONSTRAINT chk_org_lat CHECK (latitude  IS NULL OR latitude  BETWEEN -90  AND 90),
   CONSTRAINT chk_org_lng CHECK (longitude IS NULL OR longitude BETWEEN -180 AND 180)
 );

@@ -1,6 +1,7 @@
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, can, useAuth } from "./auth";
 import { useApi } from "./components/ui";
+import ReviewBell, { useReviewSummary } from "./components/ReviewBell";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
@@ -65,6 +66,7 @@ function HealthFooter() {
 
 function Shell({ children }) {
   const { user, logout } = useAuth();
+  const review = useReviewSummary(user.role === "INSPECTOR");
   const roleLabel = user.role === "INSPECTOR" ? "Regulatory inspector" : `${TYPE_LABEL[user.org_type]} · ${user.role.toLowerCase()}`;
   let lastSection = null;
   const items = [];
@@ -72,7 +74,8 @@ function Shell({ children }) {
     if (n.section) { lastSection = n.section; continue; }
     if (n.feature && !can(user, n.feature)) continue;
     if (lastSection) { items.push(<div className="section" key={lastSection}>{lastSection}</div>); lastSection = null; }
-    items.push(<NavLink key={n.to} to={n.to}><span>{n.icon}</span>{n.label}</NavLink>);
+    const badge = n.to === "/organizations" && review?.ready ? <span className="nav-badge" title={`${review.ready} waiting for review`}>{review.ready}</span> : null;
+    items.push(<NavLink key={n.to} to={n.to}><span>{n.icon}</span>{n.label}{badge}</NavLink>);
   }
   return (
     <div className="shell">
@@ -93,6 +96,8 @@ function Shell({ children }) {
               </div>
             )}
           </div>
+          <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+          {user.role === "INSPECTOR" && <ReviewBell sum={review} />}
           <div className="userchip">
             <div className="avatar">{user.username.slice(0, 2).toUpperCase()}</div>
             <div>
@@ -100,6 +105,7 @@ function Shell({ children }) {
               <div className="muted small">{user.username} · {roleLabel}</div>
             </div>
             <button className="btn secondary sm" onClick={logout}>Log out</button>
+          </div>
           </div>
         </div>
         {children}

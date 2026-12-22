@@ -68,7 +68,8 @@ def dashboard():
         {"$group": {"_id": "$result", "scans": {"$sum": 1}}}, {"$sort": {"scans": -1}}]))
     open_alerts = query(f"""SELECT COUNT(DISTINCT ea.stock_id) AS n FROM EXPIRY_ALERT ea JOIN STOCK s ON s.stock_id = ea.stock_id
                             WHERE ea.status IN ('OPEN','ACKNOWLEDGED'){org_filter}""", p, one=True)["n"]
-    pending_orgs = query("SELECT COUNT(*) AS n FROM ORGANIZATIONS WHERE verification_status = 'PENDING'", one=True)["n"]
+    pending_orgs = query("""SELECT COUNT(*) AS n FROM ORGANIZATIONS WHERE verification_status = 'PENDING'
+                            AND licence_no IS NOT NULL AND latitude IS NOT NULL""", one=True)["n"]
     return jsonify(kpi=kpi, expiry_buckets=expiry_buckets, by_medicine=by_medicine, counterfeit=counterfeit,
                    redistribution=redis, transfers_30d=transfers_30d, scans=scans, open_expiry_alerts=open_alerts,
                    pending_orgs=pending_orgs if inspector else None)

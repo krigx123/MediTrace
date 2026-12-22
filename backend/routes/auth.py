@@ -62,7 +62,7 @@ def get_verification():
     if not g.user["org_id"]:
         return jsonify(error="Inspectors have no organisation"), 400
     org = query("""SELECT org_id, org_name, org_type, licence_no, verification_status, wallet_address, address, city,
-                          state, contact_email, latitude, longitude, created_at
+                          state, contact_email, latitude, longitude, created_at, details_submitted_at, reviewed_at, review_note
                    FROM ORGANIZATIONS WHERE org_id = %s""", (g.user["org_id"],), one=True)
     return jsonify(org)
 
@@ -87,7 +87,8 @@ def submit_verification():
     if query("SELECT 1 FROM ORGANIZATIONS WHERE licence_no = %s AND org_id <> %s", (data["licence_no"], org["org_id"]), one=True):
         return jsonify(error="An organisation with this licence number already exists", fields={"licence_no": "Already registered"}), 409
     execute("""UPDATE ORGANIZATIONS SET licence_no=%s, address=%s, city=%s, state=%s, contact_email=%s,
-                      latitude=%s, longitude=%s, verification_status='PENDING' WHERE org_id=%s""",
+                      latitude=%s, longitude=%s, verification_status='PENDING', details_submitted_at=NOW(),
+                      review_note=NULL WHERE org_id=%s""",
             (data["licence_no"], data["address"], data["city"], data["state"], data["contact_email"],
              data["latitude"], data["longitude"], org["org_id"]))
     sync_org_geo(query("SELECT * FROM ORGANIZATIONS WHERE org_id = %s", (org["org_id"],), one=True))
