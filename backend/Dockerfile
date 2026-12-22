@@ -17,4 +17,4 @@ COPY backend/ ./
 RUN sed -i 's/\r$//' start.sh
 COPY --from=web /web/dist /srv/frontend/dist
 EXPOSE 5000
-CMD ["sh", "start.sh"]
+CMD ["sh", "./start.sh"]
