@@ -32,7 +32,9 @@ Check the current prices at railway.com/pricing. Delete the project after your e
 2. Rename the new service to **`chain`**.
 3. Settings → **Source → Root Directory: `/blockchain`**. Railway then uses `blockchain/railway.json`
    and `blockchain/Dockerfile`.
-4. Variables → add `CHAIN_HOST` = `::`  (listen on Railway's IPv6 private network).
+4. No variables are needed: the node listens on `0.0.0.0`, which Railway's private network reaches over
+   IPv4 (Settings → Networking shows "IPv4 & IPv6"). Only on an older project whose private network says
+   IPv6 only, add `CHAIN_HOST` = `::`.
 5. Do **not** generate a public domain for it.
 
 ## 3. Variables for `app`
@@ -88,10 +90,12 @@ Use one output for `JWT_SECRET`, another for `AES_KEY_HEX`, and any strong passw
 **app → Settings → Networking → Generate Domain.** Railway sets `PORT` and the app listens on it.
 You get a URL like `https://meditrace-production-xxxx.up.railway.app`.
 
-## 5. Close the databases to the internet
+## 5. Keep the databases private
 
-The MySQL and MongoDB templates also create a public TCP proxy. The app doesn't need it:
-**MySQL → Settings → Networking → remove the TCP Proxy**, and the same for **MongoDB**.
+The app reaches MySQL and MongoDB over the private network (`mysql.railway.internal`,
+`mongodb.railway.internal`). Under **Settings → Networking** leave **Public access** off: if the page
+shows an **Add Public Access** button, the database is already private and there is nothing to remove.
+To look at the data from your computer, use `railway connect MySQL` (an encrypted tunnel) instead.
 
 ## 6. Deploy and check
 
@@ -114,7 +118,7 @@ The MySQL and MongoDB templates also create a public TCP proxy. The app doesn't 
 
 | Symptom in the app logs | Fix |
 |---|---|
-| `Chain node did not come up at http://chain.railway.internal:8545` | Check the **chain** logs. If they show `EAFNOSUPPORT`, set its `CHAIN_HOST` to `0.0.0.0` and redeploy both. Check the service is named `chain`. |
+| `Chain node did not come up at http://chain.railway.internal:8545` | Check the service is named `chain` and is running. If its private network says IPv6 only, set its `CHAIN_HOST` to `::` and redeploy both. If its logs show `EAFNOSUPPORT`, remove `CHAIN_HOST`. |
 | `MySQL did not come up` / `MongoDB did not come up` | The reference names must match the service names (`MySQL`, `MongoDB`). Check those services are running. |
 | `MySQL refused the root login` | `MYSQL_ROOT_PASSWORD` must be `${{MySQL.MYSQL_ROOT_PASSWORD}}`. |
 | Healthcheck failed | The first start seeds the data before the server listens; the healthcheck waits up to 10 minutes. Look at the log line where it stopped. |
