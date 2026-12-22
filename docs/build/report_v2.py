@@ -292,7 +292,7 @@ def screen_grid(name, shots, cols=2, w=1400):
 
 # ====================================================================== chapters
 SHORT_ENT = {
-    "ORGANIZATIONS": "org_id, org_name, org_type, licence_no, verification_status, wallet_address, address and location (latitude, longitude).",
+    "ORGANIZATIONS": "org_id, org_name, org_type, licence_no, verification_status, wallet_address, address and location (latitude, longitude), and the review fields details_submitted_at, reviewed_at and review_note.",
     "USER_ACCOUNT": "user_id, username, email, password_hash and role (ADMIN, STAFF, INSPECTOR); inspectors belong to no organisation.",
     "SCHEDULE_RULE": "schedule_code (OTC, G, H, H1, X) with donation_allowed and min_shelf_life_days.",
     "MEDICINE": "medicine_id, brand_name, generic_name, strength, dosage_form and atc_code of one manufacturer.",
@@ -339,7 +339,9 @@ def ch1(r):
         "registered NGOs/clinics in one region (seeded with Bengaluru organisations), supervised by regulatory inspectors: "
         "organisation onboarding and licence verification, medicine and batch registration, custody transfer, dispensing, public "
         "QR verification, near-expiry alerts, donation listing, NGO requests, geo-ranked matching and shipment, reports, a "
-        "waste-risk forecast and assistive prescription OCR.")
+        "waste-risk forecast and assistive prescription OCR. It also includes a two-step onboarding with a prioritised "
+        "inspector review queue, a network map of real hospitals, clinics, pharmacies and NGOs fetched from OpenStreetMap, and an "
+        "inspector-only database console; the system runs locally with Docker Compose or in the cloud on Railway.")
     r.p("The system is a traceability and redistribution platform, not a sales system: payments, patient records, raw-material "
         "traceability and integration with government track-and-trace portals are out of scope. The blockchain runs on a local "
         "Hardhat network, and no patient-identifying data is ever written on-chain.")
@@ -365,7 +367,7 @@ def ch2(r):
         "Tesseract OCR with pytesseract and rapidfuzz.",
         "**Blockchain:** Solidity 0.8.24 contract MediTraceRegistry compiled and run on a local Hardhat Ethereum node.",
         "**Front end:** React 18 with Vite, React Router, Chart.js, Leaflet (OpenStreetMap) and html5-qrcode.",
-        "**Tools:** Docker Compose, Git, MySQL Workbench, MongoDB Compass; Windows, Ubuntu or macOS.",
+        "**Tools:** Docker Compose, Git, MySQL Workbench, MongoDB Compass; Windows, Ubuntu or macOS; Railway for cloud hosting.",
     ])
     r.h2("2.2 Hardware Requirements")
     r.bullets([
@@ -377,8 +379,8 @@ def ch2(r):
     r.h2("2.3 Functional Requirements")
     groups = [
         ("2.3.1 User Authentication & Role Management", [
-            "Organisations must register with name, type, licence number, address and location; an inspector must verify the "
-            "licence before the organisation can transact.",
+            "Organisations must sign up with basic details, then submit licence, address and location; an inspector, notified of "
+            "each request (oldest first), must verify them before the organisation can transact, or reject them with a reason.",
             "Users must log in with a username or e-mail and receive a signed JWT valid for 8 hours; five failed attempts lock "
             "the account for five minutes.",
             "Access must depend on the organisation type (manufacturer, distributor, pharmacy, NGO/clinic) and the user role "
@@ -401,7 +403,8 @@ def ch2(r):
             "and matching must block Schedule H/H1/X drugs and stock with too little shelf life.",
             "Donors must be ranked by distance, and the shipment must be an on-chain custody transfer confirmed by the NGO.",
             "Users must be able to run 18 whitelisted SQL and MongoDB reports with parameters, CSV export and print, and see a "
-            "30-day sales-trend forecast of stock that will expire unsold."]),
+            "30-day sales-trend forecast of stock that will expire unsold.",
+            "A map must show real hospitals, clinics, pharmacies and NGOs near any location, fetched from OpenStreetMap."]),
     ]
     for title, items in groups:
         r.h3(title)
@@ -415,9 +418,6 @@ def ch2(r):
                                       "on-chain (DPDP Act 2023)."]),
         ("2.4.3 Reliability & Integrity", ["Every multi-step operation runs in a MySQL transaction that is rolled back if the "
                                            "blockchain call fails; the schema is in BCNF and the batch fingerprint is immutable."]),
-        ("2.4.4 Usability & Maintainability", ["A responsive interface with inline validation and role-specific dashboards; a "
-                                               "layered design (UI, REST API, services, data gateways) with versioned SQL scripts "
-                                               "and one-command Docker Compose deployment."]),
     ]:
         r.h3(title)
         r.bullets(items)
@@ -542,23 +542,24 @@ def ch6(r):
     r.p("The system is implemented with the tools in Table 2. The browser handles presentation and first-line validation, the "
         "Flask API applies the business rules, and the databases and the contract have the final say.")
     r.table(["Layer", "Tools", "Used for"], [
-        ("Front end", "React 18, Vite, React Router, Chart.js, Leaflet, html5-qrcode", "Role dashboards, forms, maps, QR scanning"),
+        ("Front end", "React 18, Vite, Chart.js, Leaflet + OpenStreetMap, html5-qrcode", "Role dashboards, forms, maps, QR scanning"),
         ("API server", "Python 3.11, Flask 3, PyMySQL, PyMongo, web3.py", "REST API, validation, database and chain access"),
         ("Databases", "MySQL 8.0 (InnoDB), MongoDB 7.0 (GridFS, 2dsphere)", "Transactional data; scan logs, prescriptions, locations"),
         ("Blockchain", "Solidity 0.8.24, Hardhat", "Batch fingerprints and custody transfers"),
         ("Security", "bcrypt, PyJWT, cryptography (AES-256-GCM), MySQL roles", "Passwords, sessions, encryption, privileges"),
         ("OCR", "Tesseract 5, pytesseract, rapidfuzz", "Prescription text and medicine matching"),
-        ("Deployment", "Docker Compose, Git", "One-command start, version control"),
+        ("Deployment", "Docker Compose, Railway, Git", "Local one-command start, cloud hosting, version control"),
     ], widths=[2.8, 7.4, 6.6], size=9.5, caption="Tools used in the implementation")
     r.h2("6.2 Front-end Design and Forms")
     r.p("The web application provides screens for login and registration, role dashboards, medicines, batches, inventory, "
-        "transfers, verification, expiry alerts, donations, NGO candidates, prescriptions, reports, forecast, audit and the "
-        "inspector console. Every form checks its fields while the user types, shows the message under the field and disables "
+        "transfers, verification, expiry alerts, donations, NGO candidates, prescriptions, reports, forecast, audit, the network "
+        "map, the organisation review queue and the inspector's database console. Every form checks its fields while the user types, shows the message under the field and disables "
         "submit until the form is valid; the server's answer is shown in the same place.")
     r.h3("6.2.1 Registration and Login Forms")
-    r.p("Registration collects the organisation (name, type, licence, address, map location) and its administrator (username, "
-        "e-mail, password with a strength meter and confirmation). Login accepts a username or e-mail and returns a generic error "
-        "so that it does not reveal which part was wrong.")
+    r.p("Registration has two steps: **Create account** asks only for the organisation name, type and city and the administrator's "
+        "username, e-mail and password (strength meter and confirmation); **Verification details** then collects the licence, "
+        "address and map location for the inspector's review queue. Login returns a generic error that does not reveal which "
+        "part was wrong.")
     r.h3("6.2.2 Batch Registration and Custody Transfer Forms")
     r.p("The batch form checks the batch number, the dates and the quantity before the hash is written on-chain. The transfer form "
         "offers only verified receivers and limits the quantity to what the sender holds; the stored procedure repeats the check "
@@ -589,6 +590,7 @@ def ch6(r):
         ("SQL / NoSQL injection", "Parameterised SQL only; MongoDB filters built as dictionaries; reports only from a whitelisted catalogue with bound parameters"),
         ("Privacy of prescriptions", "Image (GridFS) and OCR text encrypted with AES-256-GCM; readable by the uploader or an inspector only; no patient data on-chain"),
         ("Abuse of the API", "CORS limited to the front-end origin, security headers, 5 MB upload limit"),
+        ("Database console", "Inspector-only; server-level statements (DROP DATABASE, grants, file access) blocked; every command logged"),
     ], widths=[3.8, 13.0], size=9.5, caption="Security concerns and the measure taken")
     r.h2("6.4 Validation: Three Layers")
     r.p("Data is validated at three independent layers so that an error missed by one is caught by the next (Table 5). The "
@@ -605,6 +607,7 @@ def ch6(r):
         "**Schema updates:** ordered scripts database/mysql/01_schema.sql to 07_reference_data.sql (tables, views, triggers, "
         "procedures, events, roles, reference data); MongoDB validators and indexes are created at start-up.",
         "**Data reset:** `python manage.py reset` rebuilds both databases and redeploys the contract with the demonstration data.",
+        "**Deployment:** Docker Compose locally, or Railway in the cloud with secrets set as environment variables.",
         "**Documents:** README, database design notes, query files with saved outputs, and this report.",
     ])
 
@@ -617,7 +620,7 @@ def ch7(r):
     r.h2("7.1 Experimental Setup")
     r.p("The system ran on MySQL 8.0, MongoDB 7.0 and a local Hardhat Ethereum node, with the Flask API and the React front end "
         "started by Docker Compose. The demonstration data is created through the application itself by `python manage.py "
-        "reset`: 11 organisations, 8 medicines, 11 batches and 23 on-chain custody transfers, together with scans, alerts and "
+        "reset`: 11 verified organisations (and five sign-ups at different stages of review), 8 medicines, 11 batches and 23 on-chain custody transfers, together with scans, alerts and "
         "donations. The queries are in queries/component4/, and `python queries/component4/run_component4.py` re-runs all of them "
         "and saves every output, so each result below can be reproduced.")
     r.h2("7.2 SQL Implementation Results")
@@ -657,9 +660,9 @@ def ch7(r):
         ("Chain call fails during a transfer", "MySQL transaction", "Rolled back; stock unchanged"),
     ], widths=[5.6, 5.2, 6.0], size=9, caption="Integrity checks and outcomes")
     r.h2("7.3 NoSQL (MongoDB) Results")
-    r.p("MongoDB holds three collections: scan_logs (every verification with the database and chain hashes), prescriptions "
+    r.p("MongoDB holds three main collections: scan_logs (every verification with the database and chain hashes), prescriptions "
         "(encrypted image in GridFS with OCR text) and organization_geo (a GeoJSON point per organisation with a 2dsphere index). "
-        "MySQL remains the source of truth for custody; MongoDB records what was scanned and where organisations are.")
+        "osm_places caches real places from OpenStreetMap, and console_log records the inspector's console commands.")
     r.table(["Query", "Result"], [
         ("Scans per result (aggregation pipeline)", "GENUINE 6, DUPLICATE 2, UNKNOWN 2, TAMPERED 1"),
         ("Three nearest NGOs to CarePlus Pharmacy within 15 km ($geoNear)", "Seva Health Trust 3.52 km; Hope Rural Clinic 12.24 km; Asha Free Clinic 12.34 km"),
@@ -684,12 +687,14 @@ def ch7(r):
         ("9", "NGO candidates for a request", "Ranked by distance", "test_ngo_candidates_ranked_by_distance; M4"),
         ("10", "Every report for every role; bad parameters", "Runs, scoped; invalid input rejected", "test_every_report_runs…; test_report_scope…"),
         ("11", "Waste-risk forecast", "Slow-moving stock flagged", "test_forecast_flags_slow_moving_stock"),
+        ("12", "Sign up, then submit licence details", "Queued; no writes until verified", "test_two_step_registration"),
     ], widths=[1.0, 5.6, 4.8, 5.4], size=8.5, caption="Functional and negative test scenarios")
     r.h2("7.5 Application Results")
-    r.p("Figures 12 to 15 in the appendix show the application in the same scenarios. Figure 12 shows the four verification "
+    r.p("Figures 12 to 17 in the appendix show the application in the same scenarios. Figure 12 shows the four verification "
         "verdicts; Figure 13 shows the forms rejecting invalid input in the browser and on the server; Figure 14 shows the "
         "redistribution flow from expiry alerts to geo-ranked donors and the forecast; and Figure 15 shows the reports, "
-        "counterfeit alerts and batch provenance seen by inspectors.")
+        "counterfeit alerts and batch provenance seen by inspectors. Figure 16 shows onboarding and the review queue, and Figure 17 "
+        "the network map, prescription OCR and the tamper demonstration in the database console.")
     r.h2("7.6 Analysis and Discussion")
     r.bullets([
         "**Tamper evidence.** Recomputing the fingerprint of the MySQL record and comparing it with the chain detected an edited "
@@ -725,9 +730,9 @@ def ch8(r):
     r.p("MongoDB holds what does not fit a fixed schema (scan logs, encrypted prescriptions and geo-located organisations) and "
         "answers the nearest-NGO question with a single $geoNear query, while the smart contract holds what must never change, so "
         "any altered record is caught at the next scan.")
-    r.p("The prototype covers the whole workflow: verified onboarding, on-chain batch registration with QR codes, audited custody "
-        "transfer, four-way verification, automatic expiry alerts, rule-checked geo-ranked redistribution, a waste-risk forecast "
-        "and 18 parameterised reports. Every query ran on the live databases with the expected result, including the cases where "
+    r.p("The prototype covers the whole workflow: two-step verified onboarding with a prioritised review queue, on-chain batch registration with QR codes, audited custody "
+        "transfer, four-way verification, automatic expiry alerts, rule-checked geo-ranked redistribution, a waste-risk forecast, "
+        "18 parameterised reports, a map of real nearby healthcare places, and cloud deployment. Every query ran on the live databases with the expected result, including the cases where "
         "the rules correctly reject invalid operations, which shows that the implementation meets the requirements of Chapter 2.")
     r.h2("8.2 Future Enhancements")
     r.bullets(["Move the ledger to a permissioned network such as Hyperledger Fabric with per-organisation wallets.",
@@ -768,6 +773,12 @@ APPX = [
      "inspector's counterfeit alerts, and the provenance page of a batch with its on-chain and database hashes.",
      [("report-sql.png", "SQL report"), ("report-mongo.png", "MongoDB report"),
       ("inspector-counterfeit.png", "Counterfeit alerts"), ("batch-detail.png", "Batch provenance")]),
+    ("appx_onboarding.png", "Organisation onboarding: two-step sign-up, inspector notification and review queue", "",
+     [("onboard-step1.png", "Step 1: create account"), ("onboard-step2.png", "Step 2: verification details"),
+      ("inspector-bell.png", "Inspector notification"), ("inspector-queue.png", "Review queue, oldest first")]),
+    ("appx_network.png", "Network map, prescription OCR and the tamper demonstration in the database console", "",
+     [("network-map.png", "Real nearby places (OpenStreetMap)"), ("ocr-result.png", "OCR with pharmacy coverage"),
+      ("terminal-genuine.png", "Console: fingerprint matches"), ("terminal-tamper.png", "Console: tamper detected, cover-up blocked")]),
 ]
 
 
@@ -776,10 +787,8 @@ def appendix(r):
     r.h2("A. Screenshots with Descriptions", toc=False)
     for i, (name, cap, desc, shots) in enumerate(APPX):
         path = screen_grid(name, shots)
-        if i:
-            r._strip_spacer()
-        para = r.p(desc, after=3)
-        para.paragraph_format.page_break_before = i == 2
+        if i % 2 == 0 and i:
+            r.page_break()
         r.figure(path, cap, width_cm=14.2)
     r._strip_spacer()
     para = r.doc.add_heading("B. Reference SQL Query Map", level=2)

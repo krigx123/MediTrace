@@ -258,6 +258,8 @@ def security_and_forms(r, num="6", sub=True, between=None):
          "MySQL, MongoDB"),
         ("Privacy", "Prescription image (GridFS) and OCR text encrypted with AES-256-GCM; readable by uploader or inspector only; no patient data on-chain (DPDP Act 2023)",
          "PRESCRIPTIONS"),
+        ("Onboarding and inspector tools", "Two-step sign-up: no writes until an inspector verifies the licence; rejection needs a reason; DB console inspector-only, server-level statements blocked, every command logged; deployment secrets in environment variables",
+         "ORGANIZATIONS, console_log"),
         ("Transport and reliability", "POST + JSON for state changes, CORS to the front-end origin, security headers, 5 MB upload limit; MySQL transaction rolled back if the chain call fails",
          "API"),
     ], widths=[3.0, 9.6, 4.0], size=8.5, caption="Security layers of MediTrace")
@@ -270,8 +272,11 @@ def security_and_forms(r, num="6", sub=True, between=None):
         "(validation.py) because a client can be bypassed, and the database has the final say through constraints, triggers and "
         "procedures. Server errors are shown under the same field.", after=4)
     r.table(["Form", "Writes to", "Validation (client + API + database)"], [
-        ("Organisation registration", "ORGANIZATIONS, USER_ACCOUNT, organization_geo",
-         "required fields; licence 5–40 chars [A-Z0-9/-], UNIQUE; valid e-mail; lat ∈ [−90, 90], lng ∈ [−180, 180] (CHECK); username 3–40 chars, UNIQUE; password ≥ 8 with letters and digits, strength meter, confirmation must match"),
+        ("Create account (step 1)", "ORGANIZATIONS, USER_ACCOUNT",
+         "name, type and city required; valid e-mail; username 3–40 chars, UNIQUE; password ≥ 8 with letters and digits, strength meter, confirmation must match; status PENDING"),
+        ("Verification details (step 2)", "ORGANIZATIONS, organization_geo",
+         "licence 5–40 chars [A-Z0-9/-], UNIQUE; address and state required; lat ∈ [−90, 90], lng ∈ [−180, 180] (CHECK); sets details_submitted_at (queue order)"),
+        ("Review decision (inspector)", "ORGANIZATIONS", "VERIFIED only when step 2 is complete; REJECTED requires a reason ≤ 255 chars (review_note); reviewed_at recorded"),
         ("Login", "— (reads USER_ACCOUNT)", "both fields required; generic error; lock-out after 5 failures"),
         ("Register medicine", "MEDICINE", "brand and generic required; dosage form and schedule_code from fixed lists (FK → SCHEDULE_RULE); ATC pattern e.g. N02BE01; UNIQUE(org_id, brand, strength, form)"),
         ("Register batch", "BATCH, STOCK, chain", "medicine owned by caller; batch_no 4–40 chars, UNIQUE in MySQL and contract; mfg ≤ today; expiry > mfg (CHECK) and > today; quantity ≥ 1"),
@@ -379,7 +384,7 @@ def build_note():
         sec._sectPr.remove(el)
     security_and_forms(r, None, sub=False, between=_db_enforcement)
     side_by_side(r, [(fig("screens", "form-register-validation.png"), "Client-side validation on registration"),
-                     (fig("screens", "form-transfer-validation.png"), "Transfer refused: more units than in stock")], height_cm=6.0)
+                     (fig("screens", "form-transfer-validation.png"), "Transfer refused: more units than in stock")], height_cm=4.5)
     keep_tables_whole(r.doc)
     path = os.path.join(DOCS, "MediTrace_Forms_Security_Validation.docx")
     r.save(path)
